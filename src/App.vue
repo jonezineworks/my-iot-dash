@@ -17,6 +17,8 @@ export default {
       showCar2: false,
       showWeather: true,
       showClock: true,
+      showTotalToday: true,
+      showTotalMonth: true,
       showTotal: true,
       currentTime: "",
       houseData: {Power: 0, Today: 0},
@@ -102,6 +104,21 @@ export default {
     showClock(newVal) {
       this.saveConfig();
     },
+    showTotalToday(newVal) {
+      this.saveConfig();
+    },
+    showTotalMonth(newVal) {
+      this.saveConfig();
+      if (newVal) {
+        this.updateMonthTotals();
+        if (!this.monthTotalsInterval) {
+          this.monthTotalsInterval = setInterval(this.updateMonthTotals, 5 * 60 * 1000);
+        }
+      } else if (this.monthTotalsInterval) {
+        clearInterval(this.monthTotalsInterval);
+        this.monthTotalsInterval = null;
+      }
+    },
     showTotal(newVal) {
       this.saveConfig();
     },
@@ -136,6 +153,8 @@ export default {
       window.localStorage.setItem("showCar2", this.showCar2);
       window.localStorage.setItem("showWeather", this.showWeather);
       window.localStorage.setItem("showClock", this.showClock);
+      window.localStorage.setItem("showTotalToday", this.showTotalToday);
+      window.localStorage.setItem("showTotalMonth", this.showTotalMonth);
       window.localStorage.setItem("showTotal", this.showTotal);
       window.localStorage.setItem("energyConfig", JSON.stringify(this.energyConfig));
 
@@ -172,20 +191,20 @@ export default {
         try {
           let wsData = JSON.parse(event.data);
           if (wsData.measureType === 'house') {
-            that.houseData = wsData;
-            if (that.selectedPower && that.selectedPower.type === 'house') that.selectedPower.data = wsData;
+            that.houseData = {...that.houseData, ...wsData};
+            if (that.selectedPower && that.selectedPower.type === 'house') that.selectedPower.data = that.houseData;
           }
           if (wsData.measureType === 'solar') {
-            that.solarData = wsData;
-            if (that.selectedPower && that.selectedPower.type === 'solar') that.selectedPower.data = wsData;
+            that.solarData = {...that.solarData, ...wsData};
+            if (that.selectedPower && that.selectedPower.type === 'solar') that.selectedPower.data = that.solarData;
           }
         if (wsData.measureType === 'car1') {
-            that.car1Data = wsData;
-            if (that.selectedPower && that.selectedPower.type === 'car1') that.selectedPower.data = wsData;
+            that.car1Data = {...that.car1Data, ...wsData};
+            if (that.selectedPower && that.selectedPower.type === 'car1') that.selectedPower.data = that.car1Data;
         }
         if (wsData.measureType === 'car2') {
-            that.car2Data = wsData;
-            if (that.selectedPower && that.selectedPower.type === 'car2') that.selectedPower.data = wsData;
+            that.car2Data = {...that.car2Data, ...wsData};
+            if (that.selectedPower && that.selectedPower.type === 'car2') that.selectedPower.data = that.car2Data;
         }
           if (wsData.measureType === 'weather') {
             that.weatherData = wsData;
@@ -286,6 +305,43 @@ export default {
       .catch(error => {
         console.error('Error fetching energy config:', error);
       });
+    },
+    getTotalPowerCurrentMonth(measureType) {
+      return fetch('http://' + this.myIotServer + '/totalPowerCurrentMonth/' + measureType)
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Network response was not ok');
+        }
+        return response.json();
+      })
+      .then(data => {
+        const row = data?.dataset?.[0] ?? [0, 0];
+        return {
+          Month: Number(row[0]) || 0,
+          MonthPrice: Number(row[1]) || 0
+        };
+      })
+      .catch(error => {
+        console.error('Error fetching total power for ' + measureType, error);
+        return {Month: 0, MonthPrice: 0};
+      });
+    },
+    updateMonthTotals() {
+      if (!this.showTotalMonth) return;
+      const measures = [
+        {measureType: 'house', dataKey: 'houseData'},
+        {measureType: 'solar', dataKey: 'solarData'},
+        {measureType: 'car1', dataKey: 'car1Data'},
+        {measureType: 'car2', dataKey: 'car2Data'}
+      ];
+      measures.forEach(({measureType, dataKey}) => {
+        this.getTotalPowerCurrentMonth(measureType).then(totals => {
+          this[dataKey] = {...this[dataKey], ...totals};
+          if (this.selectedPower && this.selectedPower.type === measureType) {
+            this.selectedPower.data = this[dataKey];
+          }
+        });
+      });
     }
   },
   // Lifecycle hooks are called at different stages
@@ -313,6 +369,12 @@ export default {
     if (window.localStorage.getItem("showClock")) {
       this.showClock = window.localStorage.getItem("showClock") === 'true';
     }
+    if (window.localStorage.getItem("showTotalToday")) {
+      this.showTotalToday = window.localStorage.getItem("showTotalToday") === 'true';
+    }
+    if (window.localStorage.getItem("showTotalMonth")) {
+      this.showTotalMonth = window.localStorage.getItem("showTotalMonth") === 'true';
+    }
     if (window.localStorage.getItem("showTotal")) {
       this.showTotal = window.localStorage.getItem("showTotal") === 'true';
     }
@@ -334,6 +396,10 @@ export default {
     this.clockInterval = setInterval(this.updateClock, 10000);
     this.connectWebsocket();
     this.getEnergyConfig();
+    if (this.showTotalMonth) {
+      this.updateMonthTotals();
+      this.monthTotalsInterval = setInterval(this.updateMonthTotals, 5 * 60 * 1000);
+    }
     //this.getWeather();
     //this.checkInternet();
   },
@@ -344,6 +410,9 @@ export default {
     }
     if (this.clockInterval) {
       clearInterval(this.clockInterval);
+    }
+    if (this.monthTotalsInterval) {
+      clearInterval(this.monthTotalsInterval);
     }
     this.stopHeartbeat();
   }
@@ -386,19 +455,23 @@ export default {
           :warning-threshold="energyConfig.warningThreshold"
           :danger-threshold="energyConfig.dangerThreshold"
           :contracted-power="energyConfig.contractedPowerKw * 1000"
+          :show-total-today="showTotalToday"
+          :show-total-month="showTotalMonth"
           :show-total="showTotal"
       />
-      <PowerStatus title="Solar" title-icon="bi-brightness-high-fill" :data="solarData" v-if="showSolar" @show-detail="showDetail('solar', 'Solar', 'bi-brightness-high-fill')" :show-total="showTotal"/>
-      <PowerStatus title="BEV"    title-icon="bi-ev-front" :data="car1Data"  v-if="showCar1" @show-detail="showDetail('car1', 'BEV', 'bi-ev-front')" :show-total="showTotal"/>
-      <PowerStatus title="BEV2"   title-icon="bi-ev-front" :data="car2Data"  v-if="showCar2" @show-detail="showDetail('car2', 'BEV2', 'bi-ev-front')" :show-total="showTotal"/>
+      <PowerStatus title="Solar" title-icon="bi-brightness-high-fill" :data="solarData" v-if="showSolar" @show-detail="showDetail('solar', 'Solar', 'bi-brightness-high-fill')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
+      <PowerStatus title="BEV"    title-icon="bi-ev-front" :data="car1Data"  v-if="showCar1" @show-detail="showDetail('car1', 'BEV', 'bi-ev-front')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
+      <PowerStatus title="BEV2"   title-icon="bi-ev-front" :data="car2Data"  v-if="showCar2" @show-detail="showDetail('car2', 'BEV2', 'bi-ev-front')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
 
     </div>
 
     <PowerDetail
         v-else
+        :type="selectedPower.type"
         :title="selectedPower.title"
         :title-icon="selectedPower.icon"
         :data="selectedPower.data"
+        :server="myIotServer"
         :warning-threshold="selectedPower.type === 'house' ? energyConfig.warningThreshold : 0"
         :danger-threshold="selectedPower.type === 'house' ? energyConfig.dangerThreshold : 0"
         :contracted-power="selectedPower.type === 'house' ? energyConfig.contractedPowerKw * 1000 : 0"
@@ -542,10 +615,28 @@ export default {
                     <div class="col-md-6">
                       <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
-                          <label class="form-check-label fw-medium" for="showTotal">Total Values</label>
+                          <label class="form-check-label fw-medium" for="showTotalToday">Total Hoje</label>
+                          <div class="small text-muted font-monospace">PowerStatus/TotalToday</div>
+                        </div>
+                        <input class="form-check-input ms-0" type="checkbox" id="showTotalToday" v-model="showTotalToday">
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                        <div>
+                          <label class="form-check-label fw-medium" for="showTotalMonth">Total Mês</label>
+                          <div class="small text-muted font-monospace">PowerStatus/TotalMonth</div>
+                        </div>
+                        <input class="form-check-input ms-0" type="checkbox" id="showTotalMonth" v-model="showTotalMonth">
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                        <div>
+                          <label class="form-check-label fw-medium" for="showTotal">Total (Global)</label>
                           <div class="small text-muted font-monospace">PowerStatus/Total</div>
                         </div>
-                        <input class="form-check-input ms-0" type="checkbox" id="showTotal" v-model="showTotal" @change="saveConfig">
+                        <input class="form-check-input ms-0" type="checkbox" id="showTotal" v-model="showTotal">
                       </div>
                     </div>
                   </div>
