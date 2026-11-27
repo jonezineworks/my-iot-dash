@@ -1,18 +1,24 @@
 <template>
-  <div class="flex-fill d-flex flex-column p-4 overflow-hidden">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-      <div class="d-flex align-items-center">
-        <button type="button" class="btn btn-outline-light btn-sm me-3" @click="$emit('close')">
-          <i class="bi bi-arrow-left"></i> Voltar
+  <div class="flex-fill d-flex flex-column p-4 overflow-hidden power-detail-container" :class="'measure-' + (type || 'house')">
+    <div class="d-flex align-items-center justify-content-between mb-4 header-container">
+      <div class="d-flex align-items-center gap-3">
+        <button type="button" class="btn btn-back d-flex align-items-center gap-1.5" @click="$emit('close')">
+          <i class="bi bi-arrow-left"></i> <span>Voltar</span>
         </button>
-        <h2 class="text-info mb-0">
-          <i class="bi me-2" :class="titleIcon"></i> {{ title }} - {{ isCarSession ? 'Histórico de Carregamento' : 'Detalhes' }}
-        </h2>
+        <div class="d-flex align-items-center gap-2.5">
+          <div class="icon-avatar d-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
+            <i class="bi" :class="titleIcon"/>
+          </div>
+          <div class="mx-3">
+            <h2 class="mb-0 page-title fw-bold text-light">{{ title }}</h2>
+            <span class="page-subtitle text-uppercase">{{ isCarSession ? 'Histórico de Carregamento' : 'Detalhes de Consumo' }}</span>
+          </div>
+        </div>
       </div>
 
       <div v-if="isCarSession" class="d-flex align-items-center">
-        <button type="button" class="btn btn-outline-info btn-sm px-3" @click="fetchSessions" :disabled="loading">
-          <i class="bi bi-arrow-clockwise me-1" :class="loading ? 'spin' : ''"></i> Atualizar
+        <button type="button" class="btn btn-measure btn-sm px-3 d-flex align-items-center gap-1.5 rounded-3" @click="fetchSessions" :disabled="loading">
+          <i class="bi bi-arrow-clockwise" :class="loading ? 'spin' : ''"></i> Atualizar
         </button>
       </div>
     </div>
@@ -24,13 +30,18 @@
         <div class="lucien-card h-100">
           <div class="lucien-card-inner d-flex flex-column p-0 overflow-hidden">
             <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
-              <h4 class="text-info mb-0"><i class="bi bi-clock-history me-2"></i>Sessões de Carregamento</h4>
-              <span v-if="!loading && !error" class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25">{{ sessions.length }} sessões</span>
+              <div class="d-flex align-items-center gap-2">
+                <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
+                  <i class="bi bi-clock-history"></i>
+                </div>
+                <h4 class="section-title mb-0">Sessões de Carregamento</h4>
+              </div>
+              <span v-if="!loading && !error" class="badge badge-sessions">{{ sessions.length }} sessões</span>
             </div>
 
             <!-- Loading State -->
             <div v-if="loading" class="d-flex flex-column align-items-center justify-content-center flex-fill py-5">
-              <div class="spinner-border text-info mb-3" role="status"></div>
+              <div class="spinner-border text-measure mb-3" role="status"></div>
               <p class="text-secondary mb-0">A carregar histórico de sessões...</p>
             </div>
 
@@ -38,7 +49,7 @@
             <div v-else-if="error" class="d-flex flex-column align-items-center justify-content-center flex-fill py-5 px-3 text-center">
               <i class="bi bi-exclamation-triangle text-warning fs-1 mb-2"></i>
               <p class="text-danger mb-3">{{ error }}</p>
-              <button class="btn btn-outline-info btn-sm px-4" @click="fetchSessions">Tentar novamente</button>
+              <button class="btn btn-measure btn-sm px-4 rounded-3" @click="fetchSessions">Tentar novamente</button>
             </div>
 
             <!-- Empty State -->
@@ -73,11 +84,11 @@
                       </div>
                       <span v-else class="badge bg-success bg-opacity-25 text-success">Em curso</span>
                     </td>
-                    <td class="text-end text-monospace text-info">
+                    <td class="text-end text-monospace text-measure">
                       {{ formatDuration(session.durationSeconds) }}
                     </td>
                     <td class="text-end text-monospace">
-                      <span class="text-light fw-bold">{{ session.energyKwh.toFixed(3) }}</span> <span class="small text-info">kWh</span>
+                      <span class="text-light fw-bold">{{ session.energyKwh.toFixed(3) }}</span> <span class="small text-measure">kWh</span>
                     </td>
                     <td class="text-end text-monospace">
                       <span class="text-light">{{ session.maxWatts.toFixed(0) }}</span> <span class="small text-secondary">W</span>
@@ -100,16 +111,21 @@
       <div class="col-8 h-100">
         <div class="lucien-card h-100">
           <div class="lucien-card-inner d-flex flex-column align-items-center justify-content-center">
-            <h4 class="text-info mb-4">Histórico de Consumo (Mock)</h4>
+            <div class="d-flex align-items-center gap-2 mb-4">
+              <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
+                <i class="bi bi-bar-chart-line"></i>
+              </div>
+              <h4 class="section-title mb-0">Histórico de Consumo (Mock)</h4>
+            </div>
             <svg viewBox="0 0 400 200" class="w-100 h-auto" style="max-height: 300px;">
               <!-- Simple Mock Bar Chart SVG -->
-              <rect x="10" y="100" width="40" height="80" fill="#5c9cff" rx="4" />
-              <rect x="60" y="80" width="40" height="100" fill="#5c9cff" rx="4" />
-              <rect x="110" y="120" width="40" height="60" fill="#5c9cff" rx="4" />
-              <rect x="160" y="60" width="40" height="120" fill="#5c9cff" rx="4" />
-              <rect x="210" y="90" width="40" height="90" fill="#5c9cff" rx="4" />
-              <rect x="260" y="110" width="40" height="70" fill="#5c9cff" rx="4" />
-              <rect x="310" y="70" width="40" height="110" fill="#5c9cff" rx="4" />
+              <rect x="10" y="100" width="40" height="80" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="60" y="80" width="40" height="100" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="110" y="120" width="40" height="60" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="160" y="60" width="40" height="120" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="210" y="90" width="40" height="90" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="260" y="110" width="40" height="70" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
+              <rect x="310" y="70" width="40" height="110" fill="var(--measure-color, #38bdf8)" rx="4" opacity="0.85" />
               
               <!-- Baseline -->
               <line x1="0" y1="180" x2="360" y2="180" stroke="#64748b" stroke-width="2" />
@@ -132,41 +148,51 @@
       <div class="col-4 h-100 overflow-auto">
         <div class="lucien-card h-100">
           <div class="lucien-card-inner shadow">
-            <h4 class="text-info border-bottom border-secondary border-opacity-25 pb-2 mb-3">Informação Geral</h4>
+            <div class="d-flex align-items-center gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3">
+              <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
+                <i class="bi bi-info-circle"></i>
+              </div>
+              <h4 class="section-title mb-0">Informação Geral</h4>
+            </div>
             <div class="mb-4">
-              <p class="text-secondary mb-1 small">POTÊNCIA ATUAL</p>
-              <h2 class="text-monospace mb-0 status-transition" :class="statusClass">
-                {{ (data?.Power ?? 0).toFixed(0) }} <span class="small" :class="statusClass ? statusClass : 'text-info'">W</span>
+              <p class="text-secondary mb-1 small text-uppercase fw-semibold">POTÊNCIA ATUAL</p>
+              <h2 class="text-monospace mb-0 status-transition fw-bold" :class="statusClass">
+                {{ (data?.Power ?? 0).toFixed(0) }} <span class="small" :class="statusClass ? statusClass : 'text-measure'">W</span>
               </h2>
             </div>
 
             <div class="mb-4">
-              <p class="text-secondary mb-1 small">TOTAL HOJE</p>
-              <h3 class="text-monospace mb-0">
-                {{ (data?.Today ?? 0).toFixed(3) }} <span class="text-info small">kWh</span>
+              <p class="text-secondary mb-1 small text-uppercase fw-semibold">TOTAL HOJE</p>
+              <h3 class="text-monospace mb-0 fw-bold">
+                {{ (data?.Today ?? 0).toFixed(3) }} <span class="text-measure small">kWh</span>
               </h3>
             </div>
 
-            <h4 class="text-info border-bottom border-secondary border-opacity-25 pb-2 mb-3 mt-5">Contabilidade</h4>
+            <div class="d-flex align-items-center gap-2 border-bottom border-secondary border-opacity-25 pb-2 mb-3 mt-4">
+              <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
+                <i class="bi bi-calculator"></i>
+              </div>
+              <h4 class="section-title mb-0">Contabilidade</h4>
+            </div>
             <div class="mb-4">
-              <p class="text-secondary mb-1 small">CUSTO ESTIMADO (MÊS)</p>
-              <h2 class="text-monospace mb-0 text-warning">
+              <p class="text-secondary mb-1 small text-uppercase fw-semibold">CUSTO ESTIMADO (MÊS)</p>
+              <h2 class="text-monospace mb-0 text-warning fw-bold">
                 {{ ((data?.Today ?? 0) * 30 * 0.14).toFixed(2) }} <span class="small">€</span>
               </h2>
               <p class="text-muted small">* Baseado em projeção mensal</p>
             </div>
 
             <div class="mb-4">
-              <p class="text-secondary mb-1 small">POUPANÇA CO2</p>
-              <h3 class="text-monospace mb-0 text-success">
+              <p class="text-secondary mb-1 small text-uppercase fw-semibold">POUPANÇA CO2</p>
+              <h3 class="text-monospace mb-0 text-success fw-bold">
                 {{ ((data?.Today ?? 0) * 0.233).toFixed(2) }} <span class="small">kg</span>
               </h3>
             </div>
 
-            <div class="mt-auto pt-4">
-              <div class="alert alert-info bg-opacity-10 border-info text-info small py-2 px-3">
-                <i class="bi bi-info-circle-fill me-2"></i>
-                Dados atualizados em tempo real via WebSocket.
+            <div class="mt-auto pt-3">
+              <div class="alert alert-measure small py-2 px-3 d-flex align-items-center gap-2 rounded-3">
+                <i class="bi bi-info-circle-fill flex-shrink-0"></i>
+                <span>Dados atualizados em tempo real via WebSocket.</span>
               </div>
             </div>
           </div>
@@ -347,6 +373,121 @@ export default {
 </script>
 
 <style scoped>
+/* Measure Type Color Palettes */
+.measure-house {
+  --measure-color: #38bdf8;
+  --measure-color-rgb: 56, 189, 248;
+}
+
+.measure-solar {
+  --measure-color: #fbbf24;
+  --measure-color-rgb: 251, 191, 36;
+}
+
+.measure-car1 {
+  --measure-color: #34d399;
+  --measure-color-rgb: 52, 211, 153;
+}
+
+.measure-car2 {
+  --measure-color: #c084fc;
+  --measure-color-rgb: 192, 132, 252;
+}
+
+.power-detail-container {
+  --measure-color: #38bdf8;
+  --measure-color-rgb: 56, 189, 248;
+}
+
+.text-measure {
+  color: var(--measure-color, #38bdf8) !important;
+}
+
+.icon-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
+  color: var(--measure-color, #38bdf8);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
+  font-size: 1.3rem;
+}
+
+.section-icon-avatar {
+  width: 1.85rem;
+  height: 1.85rem;
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.1);
+  color: var(--measure-color, #38bdf8);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
+  font-size: 0.95rem;
+}
+
+.page-title {
+  color: #f8fafc;
+  font-size: 1.45rem;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.page-subtitle {
+  color: var(--measure-color, #38bdf8);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.section-title {
+  color: #f8fafc;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.btn-back {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+}
+
+.btn-back:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.btn-measure {
+  color: var(--measure-color, #38bdf8);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.4);
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.btn-measure:hover:not(:disabled) {
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
+  border-color: var(--measure-color, #38bdf8);
+  color: #ffffff;
+}
+
+.badge-sessions {
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.15);
+  color: var(--measure-color, #38bdf8);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.3);
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.5rem;
+}
+
+.alert-measure {
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
+  color: var(--measure-color, #38bdf8);
+}
+
 .bg-navy-card {
   background: #151e41 !important;
 }
@@ -382,7 +523,7 @@ export default {
 
 .custom-table {
   --bs-table-bg: transparent;
-  --bs-table-hover-bg: rgba(92, 156, 255, 0.08);
+  --bs-table-hover-bg: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
   border-collapse: separate;
   border-spacing: 0;
 }

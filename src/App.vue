@@ -21,6 +21,7 @@ export default {
       showTotalMonth: true,
       showTotal: true,
       currentTime: "",
+      currentDate: "",
       houseData: {Power: 0, Today: 0},
       houseDataPower: 0,
       solarData: {Power: 0, Today: 0},
@@ -282,6 +283,9 @@ export default {
     updateClock() {
       const now = new Date();
       this.currentTime = now.toLocaleTimeString('pt-PT', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      const weekday = now.toLocaleDateString('pt-PT', { weekday: 'long' });
+      const dayAndMonth = now.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' });
+      this.currentDate = `${weekday.charAt(0).toUpperCase() + weekday.slice(1)}, ${dayAndMonth}`;
     },
     getEnergyConfig() {
       fetch('http://' + this.myIotServer + '/energyConfig')
@@ -422,31 +426,55 @@ export default {
 <template>
   <div class="vh-100 vh-100 m-0 text-light rounded-5 d-flex flex-column justify-content-between overflow-hidden" :class="mainGlowClass">
 
-    <div class="d-flex justify-content-center mt-4" v-if="showClock && !selectedPower">
-      <h1 class="clock-display">{{ currentTime }}</h1>
-    </div>
-
-    <div class="d-flex justify-content-center" v-if="showWeather && !selectedPower">
-      <div class="d-flex justify-content-around align-content-center rounded-bottom-4 px-5">
-        <div class="p-3 text-center d-flex align-content-center">
-            <h3 class="mb-0 ml-4 text-capitalize opacity-75">{{ weatherData?.description ?? '' }}</h3>
-
-          <div class="mx-2 d-flex">
-            <h3 class="my-0 mx-2"><i
-              class="bi bi-thermometer-half"/>{{ (weatherData?.temp ?? 0).toFixed(0) }}<span class="text-info small">ºC </span>
-            </h3>
-            <h3 class="my-0 mx-2"><i
-              class="bi bi-droplet"/>{{ weatherData?.humidity ?? 0 }}<span class="text-info small">% </span></h3>
-          </div>
-
-          <!--<img class="m-auto" v-if="weatherData.icon" :src="weatherData.icon" alt="" width="120"/>-->
+    <!-- Top Hero Section: Clock & Weather -->
+    <div class="top-hero-section d-flex flex-column align-items-center justify-content-center pt-3 pb-2 px-3" v-if="(showClock || showWeather) && !selectedPower">
+      
+      <!-- Clock Widget -->
+      <div class="clock-widget text-center" v-if="showClock">
+        <h1 class="clock-display mb-0">{{ currentTime }}</h1>
+        <div class="clock-date d-flex align-items-center justify-content-center gap-1.5 mt-1" v-if="currentDate">
+          <i class="bi bi-calendar3 date-icon"></i>
+          <span class="mx-2 date-text text-uppercase">{{ currentDate }}</span>
         </div>
       </div>
+
+      <!-- Weather Widget (No Card, Increased Font Size) -->
+      <div class="weather-widget-wrapper mt-2" v-if="showWeather">
+        <div class="weather-display d-flex align-items-center justify-content-center gap-4 flex-wrap">
+          
+          <!-- Weather Condition & Icon -->
+          <div class="weather-condition-group d-flex align-items-center gap-2" v-if="weatherData?.description || weatherData?.icon">
+            <span class="weather-condition-text text-capitalize fw-semibold text-light" v-if="weatherData?.description">
+              {{ weatherData.description }}
+            </span>
+          </div>
+
+          <!-- Weather Metrics (Temperature & Humidity) -->
+          <div class="weather-metrics-group d-flex align-items-center gap-4">
+            <!-- Temperature -->
+            <div class="weather-metric-item d-flex align-items-center gap-1.5" title="Temperatura">
+              <i class="bi bi-thermometer-half text-warning weather-metric-icon"></i>
+              <span class="weather-metric-num fw-bold text-light">{{ (weatherData?.temp ?? 0).toFixed(0) }}</span>
+              <span class="weather-metric-unit text-warning">°C</span>
+            </div>
+
+            <!-- Humidity -->
+            <div class="weather-metric-item d-flex align-items-center gap-1.5" title="Humidade">
+              <i class="bi bi-droplet-fill text-info weather-metric-icon"></i>
+              <span class="weather-metric-num fw-bold text-light">{{ weatherData?.humidity ?? 0 }}</span>
+              <span class="weather-metric-unit text-info">%</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
     </div>
 
     <div class="flex-fill d-flex justify-content-center align-content-center " v-if="!selectedPower">
 
       <PowerStatus 
+          type="house"
           title="Rede"  
           title-icon="bi-lightning-charge-fill" 
           :data="houseData" 
@@ -459,9 +487,39 @@ export default {
           :show-total-month="showTotalMonth"
           :show-total="showTotal"
       />
-      <PowerStatus title="Solar" title-icon="bi-brightness-high-fill" :data="solarData" v-if="showSolar" @show-detail="showDetail('solar', 'Solar', 'bi-brightness-high-fill')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
-      <PowerStatus title="BEV"    title-icon="bi-ev-front" :data="car1Data"  v-if="showCar1" @show-detail="showDetail('car1', 'BEV', 'bi-ev-front')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
-      <PowerStatus title="BEV2"   title-icon="bi-ev-front" :data="car2Data"  v-if="showCar2" @show-detail="showDetail('car2', 'BEV2', 'bi-ev-front')" :show-total-today="showTotalToday" :show-total-month="showTotalMonth" :show-total="showTotal"/>
+      <PowerStatus 
+          type="solar" 
+          title="Solar" 
+          title-icon="bi-brightness-high-fill" 
+          :data="solarData" 
+          v-if="showSolar" 
+          @show-detail="showDetail('solar', 'Solar', 'bi-brightness-high-fill')" 
+          :show-total-today="showTotalToday" 
+          :show-total-month="showTotalMonth" 
+          :show-total="showTotal"
+      />
+      <PowerStatus 
+          type="car1" 
+          title="BEV" 
+          title-icon="bi-ev-front" 
+          :data="car1Data"  
+          v-if="showCar1" 
+          @show-detail="showDetail('car1', 'BEV', 'bi-ev-front')" 
+          :show-total-today="showTotalToday" 
+          :show-total-month="showTotalMonth" 
+          :show-total="showTotal"
+      />
+      <PowerStatus 
+          type="car2" 
+          title="BEV2" 
+          title-icon="bi-ev-front" 
+          :data="car2Data"  
+          v-if="showCar2" 
+          @show-detail="showDetail('car2', 'BEV2', 'bi-ev-front')" 
+          :show-total-today="showTotalToday" 
+          :show-total-month="showTotalMonth" 
+          :show-total="showTotal"
+      />
 
     </div>
 
@@ -482,8 +540,13 @@ export default {
          style="font-size: 1.4rem;">
       <div class="d-flex gap-4 align-items-center">
         <!-- Button trigger modal -->
-        <button type="button" class="btn btn-info text-dark bg-cyan-gradient py-2 px-4" data-bs-toggle="modal" data-bs-target="#exampleModal">
-          <i class="bi bi-gear"></i>
+        <button type="button" class="btn btn-config-card p-0" data-bs-toggle="modal" data-bs-target="#exampleModal">
+          <div class="config-card-inner d-flex align-items-center gap-2">
+            <div class="config-icon-avatar d-flex align-items-center justify-content-center rounded-2 flex-shrink-0">
+              <i class="bi bi-gear-fill"></i>
+            </div>
+            <span class="config-text">Definições</span>
+          </div>
         </button>
       </div>
 
@@ -867,6 +930,66 @@ body {
 </style>
 
 <style scoped>
+/* Configuration Button Card-Style */
+.btn-config-card {
+  position: relative;
+  padding: 1px !important;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.45) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border-radius: 0.85rem !important;
+  border: none !important;
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.5), 0 0 15px -3px rgba(56, 189, 248, 0.18);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-config-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px -4px rgba(0, 0, 0, 0.6), 0 0 22px 0px rgba(56, 189, 248, 0.32);
+}
+
+.btn-config-card:active {
+  transform: translateY(0);
+}
+
+.config-card-inner {
+  background: linear-gradient(180deg, #131b38 0%, #090e24 100%);
+  border-radius: calc(0.85rem - 1px);
+  padding: 0.45rem 0.85rem;
+  height: 100%;
+  transition: background 0.2s ease;
+}
+
+.btn-config-card:hover .config-card-inner {
+  background: linear-gradient(180deg, #182247 0%, #0c1330 100%);
+}
+
+.config-icon-avatar {
+  width: 2.1rem;
+  height: 2.1rem;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-size: 1.05rem;
+  transition: transform 0.4s ease, color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-config-card:hover .config-icon-avatar {
+  transform: rotate(45deg);
+  background: rgba(56, 189, 248, 0.22);
+  color: #ffffff;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.config-text {
+  color: #f8fafc;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
 .text-info {
   color: #5c9cff !important;
 }
@@ -878,14 +1001,80 @@ body {
   font-style: normal;
 }
 
-h1 {
-  font-size: 2rem;
+/* Top Hero Section: Clock & Weather */
+.top-hero-section {
+  position: relative;
+  z-index: 10;
+}
+
+.clock-widget {
+  line-height: 1;
 }
 
 .clock-display {
   font-size: 5rem;
   font-weight: 300;
+  letter-spacing: normal;
   margin: 0;
+  color: #f8fafc;
+}
+
+.clock-date {
+  color: #94a3b8;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+.date-icon {
+  color: #38bdf8;
+  font-size: 0.9rem;
+}
+
+.date-text {
+  font-size: 0.9rem;
+}
+
+/* Weather Widget (Card removed, larger font size) */
+.weather-widget-wrapper {
+  margin-top: 0.5rem;
+}
+
+.weather-display {
+  padding: 0.25rem 0.5rem;
+}
+
+.weather-icon-img {
+  width: 2.2rem;
+  height: 2.2rem;
+  object-fit: contain;
+}
+
+.weather-icon-default {
+  font-size: 1.75rem;
+}
+
+.weather-condition-text {
+  font-size: 1.45rem;
+  color: #f1f5f9;
+}
+
+.weather-metric-item {
+  font-size: 1.45rem;
+}
+
+.weather-metric-icon {
+  font-size: 1.55rem;
+}
+
+.weather-metric-num {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.weather-metric-unit {
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 body, html, #app {
