@@ -539,14 +539,10 @@ export default {
     <div class="m-0 py-3 px-4 d-flex justify-content-between align-items-center rounded-top-4"
          style="font-size: 1.4rem;">
       <div class="d-flex gap-4 align-items-center">
-        <!-- Button trigger modal -->
-        <button type="button" class="btn btn-config-card p-0" data-bs-toggle="modal" data-bs-target="#exampleModal">
-          <div class="config-card-inner d-flex align-items-center gap-2">
-            <div class="config-icon-avatar d-flex align-items-center justify-content-center rounded-2 flex-shrink-0">
-              <i class="bi bi-gear-fill"></i>
-            </div>
-            <span class="config-text">Definições</span>
-          </div>
+        <!-- Simplified main configuration button -->
+        <button type="button" class="btn btn-config-simple d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#exampleModal">
+          <i class="bi bi-gear-fill config-btn-icon"></i>
+          <span class="config-btn-text">Definições</span>
         </button>
       </div>
 
@@ -570,16 +566,16 @@ export default {
         <div class="modal-content border-0 shadow-lg rounded-4">
           <div class="modal-header border-bottom-0 pt-4 px-4">
             <h5 class="modal-title fw-bold" id="exampleModalLabel">Settings & Configuration</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <button type="button" class="btn-close custom-btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body px-4 pb-4">
 
-            <ul class="nav nav-pills mb-4 bg-light p-1 rounded-3" id="configTabs" role="tablist">
+            <ul class="nav nav-pills mb-4 bg-light p-1 rounded-3 custom-nav-pills" id="configTabs" role="tablist">
               <li class="nav-item flex-fill" role="presentation">
-                <button class="nav-link active w-100 rounded-3" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">General</button>
+                <button class="nav-link active w-100 rounded-3 custom-tab-btn" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">General</button>
               </li>
               <li class="nav-item flex-fill" role="presentation">
-                <button class="nav-link w-100 rounded-3" id="energy-tab" data-bs-toggle="tab" data-bs-target="#energy" type="button" role="tab" aria-controls="energy" aria-selected="false">Energy</button>
+                <button class="nav-link w-100 rounded-3 custom-tab-btn" id="energy-tab" data-bs-toggle="tab" data-bs-target="#energy" type="button" role="tab" aria-controls="energy" aria-selected="false">Energy</button>
               </li>
             </ul>
 
@@ -592,7 +588,7 @@ export default {
                     <div class="input-group">
                       <input type="text" class="form-control form-control-lg border-end-0" id="myIotServerInput"
                              placeholder="ws://your-server-address" v-model="myIotServer">
-                      <button class="btn btn-primary bg-cyan-gradient text-dark border-0 px-4 fw-semibold" type="button" @click="connectWebsocket()">Apply</button>
+                      <button class="btn btn-apply px-4 fw-semibold" type="button" @click="connectWebsocket()">Apply</button>
                     </div>
                     <div class="mt-2 small d-flex align-items-center">
                       <span class="me-2">Connection Status:</span>
@@ -709,15 +705,15 @@ export default {
               <div class="tab-pane fade" id="energy" role="tabpanel" aria-labelledby="energy-tab">
                 <div class="card border-0 bg-light rounded-3 p-3 mb-4">
                   <h6 class="mb-3 fw-bold text-muted text-uppercase small">Billing Cycle</h6>
-                  <div class="btn-group w-100 p-1 bg-white rounded-3 shadow-sm" role="group">
+                  <div class="btn-group w-100 p-1 bg-white rounded-3 shadow-sm custom-btn-group" role="group">
                     <input type="radio" class="btn-check" name="billingCycle" id="cycleSimple" :value="0" v-model="energyConfig.billingCycle">
-                    <label class="btn btn-outline-info border-0 rounded-2" for="cycleSimple">Simple</label>
+                    <label class="btn btn-cycle-option border-0 rounded-2" for="cycleSimple">Simple</label>
 
                     <input type="radio" class="btn-check" name="billingCycle" id="cycleBiHourly" :value="1" v-model="energyConfig.billingCycle">
-                    <label class="btn btn-outline-info border-0 rounded-2" for="cycleBiHourly">Bi-hourly</label>
+                    <label class="btn btn-cycle-option border-0 rounded-2" for="cycleBiHourly">Bi-hourly</label>
 
                     <input type="radio" class="btn-check" name="billingCycle" id="cycleTriHourly" :value="2" v-model="energyConfig.billingCycle">
-                    <label class="btn btn-outline-info border-0 rounded-2" for="cycleTriHourly">Tri-hourly</label>
+                    <label class="btn btn-cycle-option border-0 rounded-2" for="cycleTriHourly">Tri-hourly</label>
                   </div>
                 </div>
 
@@ -826,9 +822,9 @@ export default {
             </div>
 
           </div>
-          <div class="modal-footer border-top-0 px-4 pb-4">
-            <button type="button" class="btn btn-light px-4 py-2 fw-semibold shadow-sm" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-primary bg-cyan-gradient px-4 py-2 fw-semibold shadow-sm text-dark border-0" data-bs-dismiss="modal" @click="saveConfig()">
+          <div class="modal-footer border-top-0 px-4 pb-4 gap-2">
+            <button type="button" class="btn btn-modal-cancel px-4 py-2 fw-semibold" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-modal-save px-4 py-2 fw-semibold" data-bs-dismiss="modal" @click="saveConfig()">
               Save Configuration
             </button>
           </div>
@@ -925,69 +921,186 @@ body {
 }
 
 .btn {
-    border-radius: 50rem !important;
+  border-radius: 0.75rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  font-weight: 600;
+  user-select: none;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
 }
 </style>
 
 <style scoped>
-/* Configuration Button Card-Style */
-.btn-config-card {
-  position: relative;
-  padding: 1px !important;
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.45) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border-radius: 0.85rem !important;
-  border: none !important;
-  overflow: hidden;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.5), 0 0 15px -3px rgba(56, 189, 248, 0.18);
+/* Simplified Main Configuration Button */
+.btn-config-simple {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  padding: 0.45rem 1.1rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
   cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   text-decoration: none;
 }
 
-.btn-config-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 25px -4px rgba(0, 0, 0, 0.6), 0 0 22px 0px rgba(56, 189, 248, 0.32);
-}
-
-.btn-config-card:active {
-  transform: translateY(0);
-}
-
-.config-card-inner {
-  background: linear-gradient(180deg, #131b38 0%, #090e24 100%);
-  border-radius: calc(0.85rem - 1px);
-  padding: 0.45rem 0.85rem;
-  height: 100%;
-  transition: background 0.2s ease;
-}
-
-.btn-config-card:hover .config-card-inner {
-  background: linear-gradient(180deg, #182247 0%, #0c1330 100%);
-}
-
-.config-icon-avatar {
-  width: 2.1rem;
-  height: 2.1rem;
+.btn-config-simple:hover {
   background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  font-size: 1.05rem;
-  transition: transform 0.4s ease, color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.btn-config-card:hover .config-icon-avatar {
-  transform: rotate(45deg);
-  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.4);
   color: #ffffff;
-  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 12px rgba(56, 189, 248, 0.2);
+  transform: translateY(-1px);
 }
 
-.config-text {
-  color: #f8fafc;
+.btn-config-simple:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.config-btn-icon {
+  color: #38bdf8;
+  font-size: 1.15rem;
+  transition: transform 0.3s ease, color 0.2s ease;
+}
+
+.btn-config-simple:hover .config-btn-icon {
+  color: #7dd3fc;
+  transform: rotate(30deg);
+}
+
+.config-btn-text {
+  color: inherit;
   font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Modal Buttons Styling */
+.custom-btn-close {
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+
+.custom-btn-close:hover {
+  transform: scale(1.1);
+  opacity: 1;
+}
+
+/* Modal Nav Tab Buttons */
+.custom-nav-pills {
+  background: #f1f5f9 !important;
+}
+
+.custom-tab-btn {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.6rem 1rem;
+  border: none;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.custom-tab-btn:hover:not(.active) {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.custom-tab-btn.active {
+  background: #ffffff !important;
+  color: #0284c7 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+/* Server Configuration Apply Button */
+.btn-apply {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff !important;
+  border: none;
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.6rem 1.25rem;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+
+.btn-apply:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  transform: translateY(-1px);
+}
+
+.btn-apply:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Billing Cycle Segmented Control Buttons */
+.btn-cycle-option {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+
+.btn-cycle-option:hover {
+  color: #0f172a;
+  background: #f8fafc;
+}
+
+.btn-check:checked + .btn-cycle-option {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(3, 105, 161, 0.12);
+}
+
+/* Modal Footer Action Buttons */
+.btn-modal-cancel {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  border-radius: 0.65rem;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+
+.btn-modal-cancel:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+.btn-modal-save {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border: none;
+  color: #ffffff;
+  border-radius: 0.65rem;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  transition: all 0.2s ease;
+}
+
+.btn-modal-save:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-modal-save:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .text-info {

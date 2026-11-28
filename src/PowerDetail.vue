@@ -2,8 +2,8 @@
   <div class="flex-fill d-flex flex-column p-4 overflow-hidden power-detail-container" :class="'measure-' + (type || 'house')">
     <div class="d-flex align-items-center justify-content-between mb-4 header-container">
       <div class="d-flex align-items-center gap-3">
-        <button type="button" class="btn btn-back d-flex align-items-center gap-1.5" @click="$emit('close')">
-          <i class="bi bi-arrow-left"></i> <span>Voltar</span>
+        <button type="button" class="btn btn-back d-flex align-items-center gap-2" @click="$emit('close')">
+          <i class="bi bi-arrow-left back-icon"></i> <span>Voltar</span>
         </button>
         <div class="d-flex align-items-center gap-2.5">
           <div class="icon-avatar d-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
@@ -17,8 +17,8 @@
       </div>
 
       <div v-if="isCarSession" class="d-flex align-items-center">
-        <button type="button" class="btn btn-measure btn-sm px-3 d-flex align-items-center gap-1.5 rounded-3" @click="fetchSessions" :disabled="loading">
-          <i class="bi bi-arrow-clockwise" :class="loading ? 'spin' : ''"></i> Atualizar
+        <button type="button" class="btn btn-measure btn-sm px-3 d-flex align-items-center gap-2 rounded-3" @click="fetchSessions" :disabled="loading">
+          <i class="bi bi-arrow-clockwise" :class="loading ? 'spin' : ''"></i> <span>Atualizar</span>
         </button>
       </div>
     </div>
@@ -49,7 +49,9 @@
             <div v-else-if="error" class="d-flex flex-column align-items-center justify-content-center flex-fill py-5 px-3 text-center">
               <i class="bi bi-exclamation-triangle text-warning fs-1 mb-2"></i>
               <p class="text-danger mb-3">{{ error }}</p>
-              <button class="btn btn-measure btn-sm px-4 rounded-3" @click="fetchSessions">Tentar novamente</button>
+              <button class="btn btn-measure btn-sm px-4 rounded-3 d-flex align-items-center gap-2" @click="fetchSessions">
+                <i class="bi bi-arrow-clockwise"></i> <span>Tentar novamente</span>
+              </button>
             </div>
 
             <!-- Empty State -->
@@ -446,31 +448,56 @@ export default {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #cbd5e1;
-  padding: 0.45rem 0.9rem;
-  border-radius: 0.6rem;
+  padding: 0.45rem 1rem;
+  border-radius: 0.65rem;
   font-weight: 600;
   font-size: 0.875rem;
-  transition: all 0.2s ease;
+  letter-spacing: -0.01em;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .btn-back:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.25);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.btn-back:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-back .back-icon {
+  transition: transform 0.2s ease;
+}
+
+.btn-back:hover .back-icon {
+  transform: translateX(-3px);
 }
 
 .btn-measure {
   color: var(--measure-color, #38bdf8);
-  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.4);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
   font-weight: 600;
-  transition: all 0.2s ease;
+  border-radius: 0.65rem;
+  padding: 0.45rem 0.95rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .btn-measure:hover:not(:disabled) {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
   border-color: var(--measure-color, #38bdf8);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
+}
+
+.btn-measure:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
 }
 
 .badge-sessions {
