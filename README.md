@@ -50,6 +50,7 @@ npm run cordova-build-android
 NOTES:
 - You need android studio to build the final apk
 - Open android studio project under my-iot\src-cordova\platforms\android
+- Using java 21 does not work use a lesser version
 
 
 Add the below line in your application tag:

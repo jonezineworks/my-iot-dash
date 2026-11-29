@@ -32,6 +32,20 @@ export default {
       internetCheck: {online: false},
       selectedPower: null,
       reconnectDelay: 1000,
+      isMockActive: false,
+      mockSimulationInterval: null,
+      isMockSimulating: false,
+      mockNotification: null,
+      mockNotificationTimeout: null,
+      mockCustom: {
+        housePower: 2450,
+        solarPower: 3820,
+        car1Power: 2300,
+        car2Power: 0,
+        temp: 24,
+        humidity: 48,
+        weatherDesc: "Ensolarado"
+      },
       energyConfig: {
         energyPriceKwh: {
           peak: 0.15,
@@ -346,6 +360,222 @@ export default {
           }
         });
       });
+    },
+    showMockAlert(message, type = 'success') {
+      this.mockNotification = { message, type };
+      if (this.mockNotificationTimeout) clearTimeout(this.mockNotificationTimeout);
+      this.mockNotificationTimeout = setTimeout(() => {
+        this.mockNotification = null;
+      }, 4000);
+    },
+    loadMockData(scenario = 'default') {
+      let houseP = 2450, solarP = 3820, car1P = 2300, car2P = 0;
+      let weatherDesc = "Ensolarado", temp = 24, humidity = 45, icon = "01d";
+      let houseToday = 14.82, houseMonth = 342, houseTotal = 12450;
+      let solarToday = 22.45, solarMonth = 480, solarTotal = 18920;
+      let car1Today = 18.20, car1Month = 210, car1Total = 4320;
+      let car2Today = 0, car2Month = 95, car2Total = 2150;
+
+      if (scenario === 'solar') {
+        houseP = 1650; solarP = 4600; car1P = 1800; car2P = 0;
+        weatherDesc = "Céu Limpo & Sol"; temp = 26; humidity = 38; icon = "01d";
+        houseToday = 11.20; solarToday = 29.80; car1Today = 14.50;
+      } else if (scenario === 'peak') {
+        const contractedW = (this.energyConfig?.contractedPowerKw || 6.9) * 1000;
+        houseP = Math.round(contractedW * 0.94);
+        solarP = 0; car1P = 3600; car2P = 0;
+        weatherDesc = "Noite Limpa"; temp = 15; humidity = 70; icon = "01n";
+        houseToday = 26.40; solarToday = 8.10; car1Today = 22.40;
+      } else if (scenario === 'ev') {
+        houseP = 1850; solarP = 850; car1P = 7400; car2P = 3700;
+        weatherDesc = "Parcialmente Nublado"; temp = 19; humidity = 55; icon = "02d";
+        houseToday = 19.50; solarToday = 12.30; car1Today = 38.60; car2Today = 24.10;
+      }
+
+      const rate = this.energyConfig?.energyPriceKwh?.peak || 0.15;
+
+      this.houseData = {
+        Power: houseP,
+        Today: houseToday,
+        TodayPrice: Number((houseToday * rate).toFixed(2)),
+        Month: houseMonth,
+        MonthPrice: Number((houseMonth * rate).toFixed(2)),
+        Total: houseTotal,
+        TotalPrice: Number((houseTotal * rate).toFixed(2))
+      };
+
+      this.solarData = {
+        Power: solarP,
+        Today: solarToday,
+        TodayPrice: Number((solarToday * rate).toFixed(2)),
+        Month: solarMonth,
+        MonthPrice: Number((solarMonth * rate).toFixed(2)),
+        Total: solarTotal,
+        TotalPrice: Number((solarTotal * rate).toFixed(2))
+      };
+
+      this.car1Data = {
+        Power: car1P,
+        Today: car1Today,
+        TodayPrice: Number((car1Today * rate).toFixed(2)),
+        Month: car1Month,
+        MonthPrice: Number((car1Month * rate).toFixed(2)),
+        Total: car1Total,
+        TotalPrice: Number((car1Total * rate).toFixed(2))
+      };
+
+      this.car2Data = {
+        Power: car2P,
+        Today: car2Today,
+        TodayPrice: Number((car2Today * rate).toFixed(2)),
+        Month: car2Month,
+        MonthPrice: Number((car2Month * rate).toFixed(2)),
+        Total: car2Total,
+        TotalPrice: Number((car2Total * rate).toFixed(2))
+      };
+
+      this.weatherData = {
+        description: weatherDesc,
+        temp: temp,
+        humidity: humidity,
+        icon: icon
+      };
+
+      this.internetCheck = { online: true };
+      this.myIotServerConnected = true;
+      this.isMockActive = true;
+
+      // Ensure components are visible for testing
+      this.showHouse = true;
+      this.showSolar = true;
+      this.showCar1 = true;
+      if (scenario === 'ev') this.showCar2 = true;
+      this.showWeather = true;
+      this.showClock = true;
+      this.showTotalToday = true;
+      this.showTotalMonth = true;
+      this.showTotal = true;
+
+      if (this.selectedPower) {
+        if (this.selectedPower.type === 'house') this.selectedPower.data = this.houseData;
+        if (this.selectedPower.type === 'solar') this.selectedPower.data = this.solarData;
+        if (this.selectedPower.type === 'car1') this.selectedPower.data = this.car1Data;
+        if (this.selectedPower.type === 'car2') this.selectedPower.data = this.car2Data;
+      }
+
+      this.mockCustom = {
+        housePower: houseP,
+        solarPower: solarP,
+        car1Power: car1P,
+        car2Power: car2P,
+        temp: temp,
+        humidity: humidity,
+        weatherDesc: weatherDesc
+      };
+
+      const scenarioName = scenario === 'solar' ? 'Autoconsumo Solar' : scenario === 'peak' ? 'Pico Noturno' : scenario === 'ev' ? 'Carregamento EV' : 'Geral';
+      this.showMockAlert(`Dados mock aplicados com sucesso (${scenarioName}). Histórico e sessões simulados.`);
+    },
+    loadMockDetails(type) {
+      this.isMockActive = true;
+      if (type === 'graph') {
+        this.showMockAlert('Histórico de consumo simulado ativado para todos os sensores.');
+      } else if (type === 'sessions') {
+        this.showMockAlert('Histórico de sessões de carregamento simulado ativado para BEV / BEV2.');
+      }
+    },
+    applyCustomMock() {
+      const hP = Number(this.mockCustom.housePower) || 0;
+      const sP = Number(this.mockCustom.solarPower) || 0;
+      const c1P = Number(this.mockCustom.car1Power) || 0;
+      const c2P = Number(this.mockCustom.car2Power) || 0;
+
+      this.houseData = { ...this.houseData, Power: hP };
+      this.solarData = { ...this.solarData, Power: sP };
+      this.car1Data = { ...this.car1Data, Power: c1P };
+      this.car2Data = { ...this.car2Data, Power: c2P };
+
+      this.weatherData = {
+        ...this.weatherData,
+        description: this.mockCustom.weatherDesc || 'Parcialmente Nublado',
+        temp: Number(this.mockCustom.temp) || 20,
+        humidity: Number(this.mockCustom.humidity) || 50
+      };
+
+      this.internetCheck = { online: true };
+      this.myIotServerConnected = true;
+      this.isMockActive = true;
+
+      if (this.selectedPower) {
+        if (this.selectedPower.type === 'house') this.selectedPower.data = this.houseData;
+        if (this.selectedPower.type === 'solar') this.selectedPower.data = this.solarData;
+        if (this.selectedPower.type === 'car1') this.selectedPower.data = this.car1Data;
+        if (this.selectedPower.type === 'car2') this.selectedPower.data = this.car2Data;
+      }
+
+      this.showMockAlert('Valores personalizados injetados nos sensores com sucesso.');
+    },
+    toggleMockSimulation() {
+      if (this.isMockSimulating) {
+        if (this.mockSimulationInterval) {
+          clearInterval(this.mockSimulationInterval);
+          this.mockSimulationInterval = null;
+        }
+        this.isMockSimulating = false;
+        this.showMockAlert('Simulação em tempo real pausada.', 'info');
+      } else {
+        if ((this.houseData?.Power ?? 0) === 0 && (this.solarData?.Power ?? 0) === 0) {
+          this.loadMockData('default');
+        }
+        this.isMockActive = true;
+        this.isMockSimulating = true;
+        this.mockSimulationInterval = setInterval(() => {
+          const jitter = (val, maxDelta = 75) => {
+            if (!val || val === 0) return 0;
+            const delta = (Math.random() - 0.5) * 2 * maxDelta;
+            return Math.max(0, Math.round(val + delta));
+          };
+
+          const newHouse = jitter(this.houseData.Power, 85);
+          const newSolar = jitter(this.solarData.Power, 110);
+          const newCar1 = jitter(this.car1Data.Power, 60);
+          const newCar2 = jitter(this.car2Data.Power, 45);
+
+          this.houseData = { ...this.houseData, Power: newHouse };
+          this.solarData = { ...this.solarData, Power: newSolar };
+          this.car1Data = { ...this.car1Data, Power: newCar1 };
+          this.car2Data = { ...this.car2Data, Power: newCar2 };
+
+          if (this.selectedPower) {
+            if (this.selectedPower.type === 'house') this.selectedPower.data = this.houseData;
+            if (this.selectedPower.type === 'solar') this.selectedPower.data = this.solarData;
+            if (this.selectedPower.type === 'car1') this.selectedPower.data = this.car1Data;
+            if (this.selectedPower.type === 'car2') this.selectedPower.data = this.car2Data;
+          }
+        }, 2500);
+
+        this.showMockAlert('Simulação em tempo real iniciada! Os sensores oscilam a cada 2.5s.');
+      }
+    },
+    resetMockData() {
+      if (this.mockSimulationInterval) {
+        clearInterval(this.mockSimulationInterval);
+        this.mockSimulationInterval = null;
+      }
+      this.isMockSimulating = false;
+      this.isMockActive = false;
+
+      this.houseData = { Power: 0, Today: 0, TodayPrice: 0, Month: 0, MonthPrice: 0, Total: 0, TotalPrice: 0 };
+      this.solarData = { Power: 0, Today: 0, TodayPrice: 0, Month: 0, MonthPrice: 0, Total: 0, TotalPrice: 0 };
+      this.car1Data = { Power: 0, Today: 0, TodayPrice: 0, Month: 0, MonthPrice: 0, Total: 0, TotalPrice: 0 };
+      this.car2Data = { Power: 0, Today: 0, TodayPrice: 0, Month: 0, MonthPrice: 0, Total: 0, TotalPrice: 0 };
+      this.weatherData = { description: "", temp: 0, humidity: 0, icon: "" };
+
+      if (this.selectedPower) {
+        this.selectedPower.data = { Power: 0, Today: 0, TodayPrice: 0, Month: 0, MonthPrice: 0, Total: 0, TotalPrice: 0 };
+      }
+
+      this.showMockAlert('Dados reinicializados a zero.', 'info');
     }
   },
   // Lifecycle hooks are called at different stages
@@ -417,6 +647,12 @@ export default {
     }
     if (this.monthTotalsInterval) {
       clearInterval(this.monthTotalsInterval);
+    }
+    if (this.mockSimulationInterval) {
+      clearInterval(this.mockSimulationInterval);
+    }
+    if (this.mockNotificationTimeout) {
+      clearTimeout(this.mockNotificationTimeout);
     }
     this.stopHeartbeat();
   }
@@ -533,6 +769,8 @@ export default {
         :warning-threshold="selectedPower.type === 'house' ? energyConfig.warningThreshold : 0"
         :danger-threshold="selectedPower.type === 'house' ? energyConfig.dangerThreshold : 0"
         :contracted-power="selectedPower.type === 'house' ? energyConfig.contractedPowerKw * 1000 : 0"
+        :energy-price="energyConfig?.energyPriceKwh?.peak || 0.15"
+        :is-mock-active="isMockActive"
         @close="closeDetail"
     />
 
@@ -576,6 +814,11 @@ export default {
               </li>
               <li class="nav-item flex-fill" role="presentation">
                 <button class="nav-link w-100 rounded-3 custom-tab-btn" id="energy-tab" data-bs-toggle="tab" data-bs-target="#energy" type="button" role="tab" aria-controls="energy" aria-selected="false">Energy</button>
+              </li>
+              <li class="nav-item flex-fill" role="presentation">
+                <button class="nav-link w-100 rounded-3 custom-tab-btn" id="mock-tab" data-bs-toggle="tab" data-bs-target="#mock" type="button" role="tab" aria-controls="mock" aria-selected="false">
+                  <i class="bi bi-database-fill-gear me-1"></i> Mock Data
+                </button>
               </li>
             </ul>
 
@@ -818,6 +1061,208 @@ export default {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              <!-- Mock Data Tab Pane -->
+              <div class="tab-pane fade" id="mock" role="tabpanel" aria-labelledby="mock-tab">
+                
+                <!-- Feedback Notification Alert -->
+                <div v-if="mockNotification" class="alert d-flex align-items-center justify-content-between py-2 px-3 mb-3 rounded-3 shadow-sm border-0" :class="mockNotification.type === 'info' ? 'alert-info' : 'alert-success'">
+                  <div class="d-flex align-items-center gap-2">
+                    <i :class="mockNotification.type === 'info' ? 'bi-info-circle-fill' : 'bi-check-circle-fill'" class="bi fs-5"></i>
+                    <span class="small fw-semibold">{{ mockNotification.message }}</span>
+                  </div>
+                  <button type="button" class="btn-close custom-btn-close btn-close-sm" @click="mockNotification = null"></button>
+                </div>
+
+                <!-- Simulation Active Indicator (if running) -->
+                <div v-if="isMockSimulating" class="card border-0 bg-primary bg-opacity-10 rounded-3 p-3 mb-3 border-start border-4 border-primary">
+                  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="spinner-grow spinner-grow-sm text-primary" role="status"></span>
+                      <div>
+                        <div class="fw-bold text-primary small">Simulação Contínua em Tempo Real Ativa</div>
+                        <div class="text-muted small">Os valores de potência sofrem micro-oscilações a cada 2.5 segundos.</div>
+                      </div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary fw-semibold px-3 rounded-pill" type="button" @click="toggleMockSimulation()">
+                      <i class="bi bi-pause-fill me-1"></i> Pausar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Primary Action Hub Card -->
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                  <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div>
+                      <h6 class="mb-0 fw-bold text-muted text-uppercase small">Controlo de Dados Mock</h6>
+                      <span class="text-muted small">Gere dados simulados para demonstração imediata ou teste de interface.</span>
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap gap-2.5">
+                    <!-- Main Button to inject mock data -->
+                    <button type="button" class="btn btn-mock-primary flex-fill d-flex align-items-center justify-content-center gap-2 py-2.5 px-3 fw-bold rounded-3" @click="loadMockData('default')">
+                      <i class="bi bi-database-fill-up fs-5"></i>
+                      <span>Carregar Dados Mock (Geral)</span>
+                    </button>
+
+                    <!-- Button to toggle live real-time simulation -->
+                    <button type="button" class="btn flex-fill d-flex align-items-center justify-content-center gap-2 py-2.5 px-3 fw-bold rounded-3" :class="isMockSimulating ? 'btn-mock-pulse' : 'btn-mock-sim'" @click="toggleMockSimulation()">
+                      <i :class="isMockSimulating ? 'bi-stop-circle-fill text-danger' : 'bi-play-circle-fill text-primary'" class="fs-5"></i>
+                      <span>{{ isMockSimulating ? 'Parar Simulação' : 'Simulação Tempo Real' }}</span>
+                    </button>
+
+                    <!-- Button to reset mock data -->
+                    <button type="button" class="btn btn-mock-reset d-flex align-items-center justify-content-center gap-2 py-2.5 px-3 fw-semibold rounded-3" @click="resetMockData()">
+                      <i class="bi bi-arrow-counterclockwise"></i>
+                      <span>Limpar / Repor</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Preset Scenarios Card -->
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                  <h6 class="mb-3 fw-bold text-muted text-uppercase small">Cenários Predefinidos</h6>
+                  <div class="row g-3">
+                    <!-- Scenario: Solar Self-Consumption -->
+                    <div class="col-md-4">
+                      <div class="p-3 bg-white rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between mock-scenario-card" role="button" @click="loadMockData('solar')">
+                        <div>
+                          <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge bg-warning bg-opacity-25 text-warning fw-bold px-2 py-1 rounded-2">
+                              <i class="bi bi-sun-fill me-1"></i> Solar
+                            </span>
+                            <i class="bi bi-arrow-right-short text-muted fs-5"></i>
+                          </div>
+                          <h6 class="fw-bold mb-1 text-dark">Autoconsumo Solar</h6>
+                          <p class="small text-muted mb-3">Produção solar abundante (4.6 kW) com consumo equilibrado da casa e BEV.</p>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                          <span class="small font-monospace text-muted">☀️ 4600W / 🏠 1650W</span>
+                          <span class="badge bg-primary bg-opacity-10 text-primary fw-semibold">Aplicar</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Scenario: Peak / Alert -->
+                    <div class="col-md-4">
+                      <div class="p-3 bg-white rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between mock-scenario-card" role="button" @click="loadMockData('peak')">
+                        <div>
+                          <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge bg-danger bg-opacity-25 text-danger fw-bold px-2 py-1 rounded-2">
+                              <i class="bi bi-lightning-charge-fill me-1"></i> Alerta
+                            </span>
+                            <i class="bi bi-arrow-right-short text-muted fs-5"></i>
+                          </div>
+                          <h6 class="fw-bold mb-1 text-dark">Pico / Sobrecarga</h6>
+                          <p class="small text-muted mb-3">Consumo elevado perto do limite da potência contratada (ativa alerta visual).</p>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                          <span class="small font-monospace text-muted">⚠️ 6480W / 🌙 Noite</span>
+                          <span class="badge bg-danger bg-opacity-10 text-danger fw-semibold">Aplicar</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Scenario: EV Maximum Charging -->
+                    <div class="col-md-4">
+                      <div class="p-3 bg-white rounded-3 shadow-sm h-100 d-flex flex-column justify-content-between mock-scenario-card" role="button" @click="loadMockData('ev')">
+                        <div>
+                          <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="badge bg-info bg-opacity-25 text-info fw-bold px-2 py-1 rounded-2">
+                              <i class="bi bi-ev-front me-1"></i> 2x Veículos
+                            </span>
+                            <i class="bi bi-arrow-right-short text-muted fs-5"></i>
+                          </div>
+                          <h6 class="fw-bold mb-1 text-dark">Carga Dupla BEV</h6>
+                          <p class="small text-muted mb-3">Carregamento simultâneo do BEV (7.4 kW) e BEV2 (3.7 kW) com histórico.</p>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                          <span class="small font-monospace text-muted">🚗 7.4 kW + 3.7 kW</span>
+                          <span class="badge bg-info bg-opacity-10 text-info fw-semibold">Aplicar</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Detailed Mock (History & Sessions) -->
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div>
+                      <h6 class="mb-0 fw-bold text-muted text-uppercase small">Histórico & Sessões (PowerDetail)</h6>
+                      <span class="text-muted small">Geração de curvas de consumo diário e registos de carregamento BEV simulados.</span>
+                    </div>
+                    <span v-if="isMockActive" class="badge bg-warning bg-opacity-25 text-warning fw-bold px-2.5 py-1 rounded-2">
+                      <i class="bi bi-stars me-1"></i> Ativo
+                    </span>
+                  </div>
+
+                  <div class="p-3 bg-white rounded-3 shadow-sm mb-3">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                      <div>
+                        <div class="fw-semibold text-dark">Modo Mock nos Ecrãs de Detalhe</div>
+                        <div class="small text-muted">Apresenta gráficos de consumo (Casa/Solar) e histórico de sessões (BEV) sem necessitar de servidor.</div>
+                      </div>
+                      <div class="form-check form-switch fs-5 mb-0">
+                        <input class="form-check-input" type="checkbox" id="mockDetailSwitch" v-model="isMockActive">
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold px-3 py-2 rounded-3 d-flex align-items-center gap-1.5" @click="loadMockDetails('graph')">
+                      <i class="bi bi-bar-chart-line-fill"></i>
+                      <span>Simular Gráficos de Consumo</span>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success fw-semibold px-3 py-2 rounded-3 d-flex align-items-center gap-1.5" @click="loadMockDetails('sessions')">
+                      <i class="bi bi-ev-station-fill"></i>
+                      <span>Simular Sessões BEV</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Custom Parameters Injector -->
+                <div class="card border-0 bg-light rounded-3 p-3">
+                  <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h6 class="mb-0 fw-bold text-muted text-uppercase small">Ajuste Manual dos Sensores</h6>
+                    <button class="btn btn-sm btn-outline-secondary fw-semibold" type="button" @click="applyCustomMock()">
+                      <i class="bi bi-check2-circle me-1"></i> Aplicar Valores
+                    </button>
+                  </div>
+                  <div class="row g-3">
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small fw-medium">Rede / Casa (W)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.housePower">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small fw-medium">Solar (W)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.solarPower">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small fw-medium">BEV 1 (W)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.car1Power">
+                    </div>
+                    <div class="col-md-3 col-6">
+                      <label class="form-label small fw-medium">BEV 2 (W)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.car2Power">
+                    </div>
+                    <div class="col-md-4 col-6">
+                      <label class="form-label small fw-medium">Temperatura (°C)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.temp">
+                    </div>
+                    <div class="col-md-4 col-6">
+                      <label class="form-label small fw-medium">Humidade (%)</label>
+                      <input type="number" class="form-control" v-model.number="mockCustom.humidity">
+                    </div>
+                    <div class="col-md-4 col-12">
+                      <label class="form-label small fw-medium">Condição Clima</label>
+                      <input type="text" class="form-control" v-model="mockCustom.weatherDesc" placeholder="ex: Sol e Nuvens">
+                    </div>
+                  </div>
+                </div>
+
               </div>
             </div>
 
@@ -1274,5 +1719,96 @@ body, html, #app {
   75% {
     opacity: 0.3;
   }
+}
+
+/* Mock Data Tab Controls */
+.btn-mock-primary {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff !important;
+  border: none;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-mock-primary:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-mock-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-mock-sim {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  font-size: 0.95rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-mock-sim:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0369a1;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.btn-mock-pulse {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  font-size: 0.95rem;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: pulse-border 2s infinite;
+}
+
+@keyframes pulse-border {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+.btn-mock-reset {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+
+.btn-mock-reset:hover {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+}
+
+.mock-scenario-card {
+  cursor: pointer;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mock-scenario-card:hover {
+  transform: translateY(-2px);
+  border-color: #0284c7;
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.15) !important;
+}
+
+.mock-scenario-card:active {
+  transform: translateY(0) scale(0.98);
 }
 </style>

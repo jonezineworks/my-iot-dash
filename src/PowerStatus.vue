@@ -67,7 +67,7 @@
                 </div>
 
                 <!-- Total Geral -->
-                <div class="total-block" v-if="showTotal">
+                <div class="total-block total-block-highlight" v-if="showTotal">
                     <div class="total-label text-end text-secondary text-uppercase fw-semibold mb-1">Total</div>
                     <div class="total-values-grid text-monospace fw-bold" :class="(data?.Total ?? 0) === 0 ? 'opacity-40' : ''">
                         <div class="col-kwh d-flex align-items-baseline justify-content-end">
@@ -78,7 +78,7 @@
                             <span class="divider-bar">|</span>
                         </div>
                         <div class="col-price d-flex align-items-baseline justify-content-end">
-                            <span class="value-price">{{ (data?.TotalPrice ?? 0).toFixed(2) }}</span>
+                            <span class="value-price price-total">{{ (data?.TotalPrice ?? 0).toFixed(2) }}</span>
                             <span class="unit-price text-warning">€</span>
                         </div>
                     </div>
@@ -227,6 +227,15 @@ export default {
 /* Sub-Metrics Total Blocks */
 .total-block {
     line-height: 1.35;
+    transition: all 0.2s ease;
+}
+
+.total-block-highlight {
+    background: rgba(245, 158, 11, 0.05);
+    border: 1px solid rgba(245, 158, 11, 0.16);
+    border-radius: 0.75rem;
+    padding: 0.35rem 0.65rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .total-label {
@@ -236,7 +245,7 @@ export default {
 
 .total-values-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 1rem minmax(0, 1.15fr);
     align-items: baseline;
     font-size: 1.6rem;
     line-height: 1.25;
@@ -282,18 +291,34 @@ export default {
 }
 
 .value-price {
-    color: #ffffff;
+    font-size: 1.85rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: white;
+    background: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 4px rgba(234, 179, 8, 0.25));
     font-feature-settings: "tnum";
     font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.price-total {
+    font-size: 2.05rem;
+    font-weight: 800;
+    filter: drop-shadow(0 2px 6px rgba(234, 179, 8, 0.38));
 }
 
 .unit-price {
-    font-size: 0.95rem;
-    font-weight: 600;
+    font-size: 1.05rem;
+    font-weight: 800;
     margin-left: 0.25rem;
     min-width: 0.95rem;
     text-align: left;
     flex-shrink: 0;
+    color: #f59e0b !important;
+    text-shadow: 0 1px 3px rgba(245, 158, 11, 0.3);
 }
 
 .opacity-40 {
