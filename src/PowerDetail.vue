@@ -36,15 +36,131 @@
         <div class="lucien-card flex-fill overflow-hidden d-flex flex-column">
           <div class="lucien-card-inner d-flex flex-column p-0 flex-fill overflow-hidden">
             
-            <!-- Header Bar -->
-            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center flex-shrink-0">
-              <div class="d-flex align-items-center gap-2">
-                <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
-                  <i class="bi bi-clock-history"></i>
+            <!-- Header Bar with Period Filter & Date Stepper (Matching Consumption History Style) -->
+            <div class="chart-header-toolbar p-2.5 p-md-3 border-bottom border-secondary border-opacity-25 flex-shrink-0">
+              <div class="chart-header-grid">
+                
+                <!-- LEFT ZONE: Card Header Title & Period Filter Selectors -->
+                <div class="header-zone header-zone-left d-flex align-items-center gap-2 gap-sm-3 flex-wrap">
+                  <div class="d-flex align-items-center gap-2 title-group">
+                    <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
+                      <i class="bi bi-clock-history"></i>
+                    </div>
+                    <div>
+                      <h4 class="section-title mb-0">Histórico de Sessões</h4>
+                      <span class="text-secondary small d-none d-xxl-inline">{{ sessionsSubtitle }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Period Selectors (Hoje | Mês | Ano) -->
+                  <div class="btn-group btn-group-sm period-filter-group" role="group">
+                    <button 
+                      type="button" 
+                      class="btn btn-period-tab"
+                      :class="selectedPeriod === 'today' ? 'active' : ''"
+                      @click="setPeriodType('today')"
+                    >
+                      Hoje
+                    </button>
+                    <button 
+                      type="button" 
+                      class="btn btn-period-tab" 
+                      :class="selectedPeriod === 'month' ? 'active' : ''"
+                      @click="setPeriodType('month')"
+                    >
+                      Mês
+                    </button>
+                    <button 
+                      type="button" 
+                      class="btn btn-period-tab" 
+                      :class="selectedPeriod === 'year' ? 'active' : ''"
+                      @click="setPeriodType('year')"
+                    >
+                      Ano
+                    </button>
+                  </div>
                 </div>
-                <h4 class="section-title mb-0">Histórico de Sessões</h4>
+
+                <!-- CENTER ZONE: Specific Month / Year Navigation Stepper -->
+                <div class="header-zone header-zone-center d-flex align-items-center justify-content-center">
+                  <!-- Month Stepper (Visible in month mode) -->
+                  <div v-if="selectedPeriod === 'month'" class="period-stepper-control d-flex align-items-center rounded-3">
+                    <button type="button" class="btn btn-stepper" @click="prevMonth" title="Mês anterior">
+                      <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <span class="stepper-label px-2 text-light fw-bold text-capitalize text-nowrap">{{ monthTitle }}</span>
+                    <button type="button" class="btn btn-stepper" @click="nextMonth" title="Próximo mês">
+                      <i class="bi bi-chevron-right"></i>
+                    </button>
+                  </div>
+
+                  <!-- Year Stepper (Visible in year mode) -->
+                  <div v-else-if="selectedPeriod === 'year'" class="period-stepper-control d-flex align-items-center rounded-3">
+                    <button type="button" class="btn btn-stepper" @click="prevYear" title="Ano anterior">
+                      <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <span class="stepper-label px-2 text-light fw-bold text-nowrap">{{ selectedYear }}</span>
+                    <button type="button" class="btn btn-stepper" @click="nextYear" title="Próximo ano">
+                      <i class="bi bi-chevron-right"></i>
+                    </button>
+                  </div>
+
+                  <!-- Today Date Indicator (Visible in today mode) -->
+                  <div v-else class="period-stepper-control d-flex align-items-center px-3 rounded-3">
+                    <i class="bi bi-calendar-check text-measure me-1.5 opacity-75"></i>
+                    <span class="stepper-label text-light fw-bold text-nowrap">{{ todayTitle }}</span>
+                  </div>
+                </div>
+
+                <!-- RIGHT ZONE: Sessions KPIs -->
+                <div class="header-zone header-zone-right d-flex align-items-center justify-content-end gap-2 flex-wrap">
+                  <template v-if="!loading && !error">
+                    <!-- Total Sessions KPI Pill -->
+                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
+                      <div class="compact-kpi-icon sessions-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
+                        <i class="bi bi-ev-station"></i>
+                      </div>
+                      <div class="d-flex flex-column justify-content-center">
+                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiSessionsLabel }}</span>
+                        <div class="d-flex align-items-baseline gap-1 lh-1">
+                          <span class="compact-kpi-val text-light fw-bold text-monospace">{{ sessions.length }}</span>
+                          <span class="compact-kpi-unit text-measure fw-bold">{{ sessions.length === 1 ? 'sessão' : 'sessões' }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <template v-if="sessions.length > 0">
+                      <!-- Total Energy KPI Pill -->
+                      <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
+                        <div class="compact-kpi-icon total-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
+                          <i class="bi bi-lightning-charge-fill"></i>
+                        </div>
+                        <div class="d-flex flex-column justify-content-center">
+                          <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiTotalLabel }}</span>
+                          <div class="d-flex align-items-baseline gap-1 lh-1">
+                            <span class="compact-kpi-val text-light fw-bold text-monospace">{{ formatKpiTotal(sessionsTotalKwh) }}</span>
+                            <span class="compact-kpi-unit text-measure fw-bold">kWh</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Total Price / Cost KPI Pill -->
+                      <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
+                        <div class="compact-kpi-icon cost-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
+                          <i class="bi bi-currency-euro"></i>
+                        </div>
+                        <div class="d-flex flex-column justify-content-center">
+                          <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiCostLabel }}</span>
+                          <div class="d-flex align-items-baseline gap-1 lh-1">
+                            <span class="compact-kpi-val text-warning fw-bold text-monospace">{{ sessionsTotalCost.toFixed(2) }}</span>
+                            <span class="compact-kpi-unit text-warning fw-bold">€</span>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                  </template>
+                </div>
               </div>
-              <span v-if="!loading && !error" class="badge badge-sessions">{{ sessions.length }} {{ sessions.length === 1 ? 'sessão' : 'sessões' }}</span>
             </div>
 
             <!-- Loading State -->
@@ -242,9 +358,9 @@
                 </div>
 
                 <!-- RIGHT ZONE: Compact Proportional KPIs -->
-                <div class="header-zone header-zone-right d-flex align-items-center justify-content-end gap-2">
+                <div class="header-zone header-zone-right d-flex align-items-center justify-content-end gap-2 flex-wrap">
                   <template v-if="!graphLoading && !graphError && graphData.length > 0">
-                    <!-- Total KPI Pill -->
+                    <!-- Total Energy KPI Pill -->
                     <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
                       <div class="compact-kpi-icon total-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
                         <i class="bi bi-lightning-charge-fill"></i>
@@ -254,7 +370,20 @@
                         <div class="d-flex align-items-baseline gap-1 lh-1">
                           <span class="compact-kpi-val text-light fw-bold text-monospace">{{ formatKpiTotal(graphTotalKwh) }}</span>
                           <span class="compact-kpi-unit text-measure fw-bold">kWh</span>
-                          <span class="compact-kpi-cost text-warning fw-semibold text-monospace ms-1">~{{ graphTotalCost.toFixed(2) }}€</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Total Price / Cost KPI Pill -->
+                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
+                      <div class="compact-kpi-icon cost-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
+                        <i class="bi bi-currency-euro"></i>
+                      </div>
+                      <div class="d-flex flex-column justify-content-center">
+                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiCostLabel }}</span>
+                        <div class="d-flex align-items-baseline gap-1 lh-1">
+                          <span class="compact-kpi-val text-warning fw-bold text-monospace">{{ graphTotalCost.toFixed(2) }}</span>
+                          <span class="compact-kpi-unit text-warning fw-bold">€</span>
                         </div>
                       </div>
                     </div>
@@ -574,21 +703,50 @@ export default {
       if (this.selectedPeriod === 'year') return 'Consumo mensal em quilowatt-hora (kWh)';
       return 'Consumo diário em quilowatt-hora (kWh)';
     },
+    sessionsSubtitle() {
+      if (this.selectedPeriod === 'today') return 'Sessões registadas hoje';
+      if (this.selectedPeriod === 'year') return 'Sessões registadas no ano';
+      return 'Sessões registadas no mês';
+    },
     kpiTotalLabel() {
       if (this.selectedPeriod === 'today') return 'Total Hoje';
       if (this.selectedPeriod === 'year') return 'Total Ano';
       return 'Total Mês';
+    },
+    kpiSessionsLabel() {
+      if (this.selectedPeriod === 'today') return 'Sessões Hoje';
+      if (this.selectedPeriod === 'year') return 'Sessões Ano';
+      return 'Sessões Mês';
+    },
+    kpiCostLabel() {
+      if (this.selectedPeriod === 'today') return 'Custo Hoje';
+      if (this.selectedPeriod === 'year') return 'Custo Ano';
+      return 'Custo Mês';
     },
     kpiPeakLabel() {
       if (this.selectedPeriod === 'today') return 'Pico Horário';
       if (this.selectedPeriod === 'year') return 'Pico Mensal';
       return 'Pico Diário';
     },
+    sessionsTotalKwh() {
+      if (!this.sessions || !Array.isArray(this.sessions)) return 0;
+      return this.sessions.reduce((acc, sess) => acc + (Number(sess.energyKwh) || 0), 0);
+    },
+    sessionsTotalCost() {
+      if (!this.sessions || !Array.isArray(this.sessions)) return 0;
+      const rate = this.energyPrice || 0.15;
+      return this.sessions.reduce((acc, sess) => {
+        const cost = (sess.totalPrice !== undefined && sess.totalPrice !== null && sess.totalPrice > 0)
+          ? Number(sess.totalPrice)
+          : (Number(sess.energyKwh) || 0) * rate;
+        return acc + cost;
+      }, 0);
+    },
     graphTotalKwh() {
       return this.graphData.reduce((acc, pt) => acc + (pt.powerKwh !== null ? pt.powerKwh : 0), 0);
     },
     graphTotalCost() {
-      return this.graphTotalKwh * (this.energyPrice || 0.14);
+      return this.graphTotalKwh * (this.energyPrice || 0.15);
     },
     graphValidDaysCount() {
       return this.graphData.filter(pt => pt.powerKwh !== null && pt.powerKwh > 0).length;
@@ -727,7 +885,11 @@ export default {
       if (this.selectedPeriod === period) return;
       this.selectedPeriod = period;
       this.hoveredDataIndex = null;
-      this.fetchConsumptionGraph();
+      if (this.isCarSession) {
+        this.fetchSessions();
+      } else {
+        this.fetchConsumptionGraph();
+      }
     },
     prevMonth() {
       if (this.selectedMonth === 0) {
@@ -737,7 +899,11 @@ export default {
         this.selectedMonth -= 1;
       }
       this.hoveredDataIndex = null;
-      this.fetchConsumptionGraph();
+      if (this.isCarSession) {
+        this.fetchSessions();
+      } else {
+        this.fetchConsumptionGraph();
+      }
     },
     nextMonth() {
       if (this.selectedMonth === 11) {
@@ -747,17 +913,29 @@ export default {
         this.selectedMonth += 1;
       }
       this.hoveredDataIndex = null;
-      this.fetchConsumptionGraph();
+      if (this.isCarSession) {
+        this.fetchSessions();
+      } else {
+        this.fetchConsumptionGraph();
+      }
     },
     prevYear() {
       this.selectedYear -= 1;
       this.hoveredDataIndex = null;
-      this.fetchConsumptionGraph();
+      if (this.isCarSession) {
+        this.fetchSessions();
+      } else {
+        this.fetchConsumptionGraph();
+      }
     },
     nextYear() {
       this.selectedYear += 1;
       this.hoveredDataIndex = null;
-      this.fetchConsumptionGraph();
+      if (this.isCarSession) {
+        this.fetchSessions();
+      } else {
+        this.fetchConsumptionGraph();
+      }
     },
     formatKpiTotal(val) {
       if (val >= 1000) return val.toFixed(0);
@@ -1082,22 +1260,27 @@ export default {
       this.error = null;
       this.isUsingMockData = true;
 
-      const mockResponse = this.generateMockSessions(this.type || 'car1');
+      const { startDate, endDate } = this.getDateRange();
+      const mockResponse = this.generateMockSessions(this.type || 'car1', startDate, endDate);
       setTimeout(() => {
         this.sessions = this.parseSessions(mockResponse);
         this.loading = false;
       }, 200);
     },
-    generateMockSessions(carType) {
+    generateMockSessions(carType, startDateStr, endDateStr) {
       const now = new Date();
       const dataset = [];
       const rate = this.energyPrice || 0.15;
       const isCar1 = carType === 'car1';
       const maxPower = isCar1 ? 7400 : 3700;
 
+      const { startDate, endDate } = (startDateStr && endDateStr) ? { startDate: startDateStr, endDate: endDateStr } : this.getDateRange();
+      const startRange = new Date(startDate);
+      const endRange = new Date(endDate);
+
       // 1. Live Active Session if vehicle is currently drawing power or mock active
       const currentPower = (this.data && this.data.Power) ? this.data.Power : 0;
-      if (currentPower > 0 || this.isMockActive) {
+      if ((currentPower > 0 || this.isMockActive) && now >= startRange && now < endRange) {
         const liveStartTime = new Date(now.getTime() - 5400000); // started 1.5h ago
         const liveKwh = isCar1 ? Math.max(1.8, Number(((this.data?.Today || 14.8)).toFixed(2))) : Math.max(1.2, Number(((this.data?.Today || 7.4)).toFixed(2)));
         const livePrice = Number((liveKwh * rate).toFixed(2));
@@ -1117,38 +1300,87 @@ export default {
         ]);
       }
 
-      // 2. Historical completed sessions over the last 20 days
-      const mockHistory = [
-        { daysAgo: 1, startHour: 21, startMin: 30, durationMin: 270, kwh: isCar1 ? 33.3 : 16.5 },
-        { daysAgo: 3, startHour: 19, startMin: 15, durationMin: 310, kwh: isCar1 ? 38.2 : 18.9 },
-        { daysAgo: 6, startHour: 22, startMin: 0, durationMin: 450, kwh: isCar1 ? 55.5 : 27.2 },
-        { daysAgo: 9, startHour: 13, startMin: 20, durationMin: 145, kwh: isCar1 ? 17.8 : 8.8 },
-        { daysAgo: 12, startHour: 20, startMin: 45, durationMin: 340, kwh: isCar1 ? 41.9 : 20.8 },
-        { daysAgo: 15, startHour: 21, startMin: 10, durationMin: 150, kwh: isCar1 ? 18.5 : 9.2 },
-        { daysAgo: 19, startHour: 22, startMin: 30, durationMin: 380, kwh: isCar1 ? 46.8 : 23.4 }
-      ];
+      // 2. Realistic completed sessions tailored to selected period
+      if (this.selectedPeriod === 'today') {
+        const sTime = new Date(startRange.getFullYear(), startRange.getMonth(), startRange.getDate(), 8, 30, 0);
+        if (sTime < now) {
+          const durationMin = 135;
+          const eTime = new Date(sTime.getTime() + durationMin * 60000);
+          const kwh = isCar1 ? 16.2 : 8.1;
+          const price = Number((kwh * rate).toFixed(2));
+          dataset.push([
+            sTime.toISOString().replace('Z', '000Z'),
+            `sess-mock-${carType}-today-1`,
+            'zine-tenant-1',
+            carType,
+            sTime.toISOString().replace('Z', '000Z'),
+            eTime.toISOString().replace('Z', '000Z'),
+            durationMin * 60,
+            Math.round(kwh * 1000),
+            kwh,
+            maxPower,
+            price
+          ]);
+        }
+      } else if (this.selectedPeriod === 'year') {
+        const currentMonth = now.getMonth();
+        const isCurrentYear = this.selectedYear === now.getFullYear();
+        const maxMonth = isCurrentYear ? currentMonth : 11;
 
-      mockHistory.forEach((item, idx) => {
-        const sTime = new Date(now.getTime() - item.daysAgo * 86400000);
-        sTime.setHours(item.startHour, item.startMin, 0, 0);
-        const eTime = new Date(sTime.getTime() + item.durationMin * 60000);
-        const durationSec = item.durationMin * 60;
-        const price = Number((item.kwh * rate).toFixed(2));
+        for (let m = 0; m <= maxMonth; m++) {
+          const daysInMonth = [4, 12, 20, 26];
+          daysInMonth.forEach((d, idx) => {
+            const sTime = new Date(this.selectedYear, m, d, 21, 0, 0);
+            if (sTime <= now) {
+              const durationMin = 240 + (idx * 30);
+              const eTime = new Date(sTime.getTime() + durationMin * 60000);
+              const kwh = isCar1 ? Number((28 + idx * 4.5).toFixed(1)) : Number((14 + idx * 2.2).toFixed(1));
+              const price = Number((kwh * rate).toFixed(2));
+              dataset.push([
+                sTime.toISOString().replace('Z', '000Z'),
+                `sess-mock-${carType}-${this.selectedYear}-${m + 1}-${d}`,
+                'zine-tenant-1',
+                carType,
+                sTime.toISOString().replace('Z', '000Z'),
+                eTime.toISOString().replace('Z', '000Z'),
+                durationMin * 60,
+                Math.round(kwh * 1000),
+                kwh,
+                maxPower,
+                price
+              ]);
+            }
+          });
+        }
+      } else {
+        // Month mode
+        const daysInSelectedMonth = new Date(this.selectedYear, this.selectedMonth + 1, 0).getDate();
+        const sampleDays = [2, 5, 9, 13, 17, 21, 25, 28].filter(d => d <= daysInSelectedMonth);
+        sampleDays.forEach((d, idx) => {
+          const sTime = new Date(this.selectedYear, this.selectedMonth, d, 21, 15, 0);
+          if (sTime <= now) {
+            const durationMin = 210 + ((idx % 4) * 45);
+            const eTime = new Date(sTime.getTime() + durationMin * 60000);
+            const kwh = isCar1 ? Number((26 + (idx % 5) * 5.2).toFixed(1)) : Number((13 + (idx % 5) * 2.6).toFixed(1));
+            const price = Number((kwh * rate).toFixed(2));
+            dataset.push([
+              sTime.toISOString().replace('Z', '000Z'),
+              `sess-mock-${carType}-${this.selectedMonth + 1}-${d}`,
+              'zine-tenant-1',
+              carType,
+              sTime.toISOString().replace('Z', '000Z'),
+              eTime.toISOString().replace('Z', '000Z'),
+              durationMin * 60,
+              Math.round(kwh * 1000),
+              kwh,
+              maxPower,
+              price
+            ]);
+          }
+        });
+      }
 
-        dataset.push([
-          sTime.toISOString().replace('Z', '000Z'),
-          `sess-mock-${carType}-${idx + 1}`,
-          'zine-tenant-1',
-          carType,
-          sTime.toISOString().replace('Z', '000Z'),
-          eTime.toISOString().replace('Z', '000Z'),
-          durationSec,
-          Math.round(item.kwh * 1000),
-          item.kwh,
-          maxPower,
-          price
-        ]);
-      });
+      dataset.sort((a, b) => new Date(b[4]).getTime() - new Date(a[4]).getTime());
 
       return {
         columns: [
@@ -1182,7 +1414,8 @@ export default {
       if (!serverHost.startsWith('http://') && !serverHost.startsWith('https://')) {
         serverHost = 'http://' + serverHost;
       }
-      const url = `${serverHost}/chargeSessions/${this.type}`;
+      const { startDate, endDate } = this.getDateRange();
+      const url = `${serverHost}/chargeSessions/${this.type}?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
 
       fetch(url)
         .then(response => {
@@ -1967,6 +2200,18 @@ export default {
   background: rgba(56, 189, 248, 0.15);
   color: #38bdf8;
   border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.sessions-icon {
+  background: rgba(168, 85, 247, 0.15);
+  color: #a855f7;
+  border: 1px solid rgba(168, 85, 247, 0.25);
+}
+
+.cost-icon {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.25);
 }
 
 .peak-icon {
