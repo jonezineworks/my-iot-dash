@@ -679,7 +679,7 @@ export default {
       const usagePercent = ((this.data?.Power ?? 0) / this.contractedPower) * 100;
       
       if (this.dangerThreshold > 0 && usagePercent >= this.dangerThreshold) {
-        return 'text-danger blink-1';
+        return 'text-danger';
       } else if (this.warningThreshold > 0 && usagePercent >= this.warningThreshold) {
         return 'text-warning';
       }
@@ -1620,31 +1620,24 @@ export default {
   font-weight: 600;
   font-size: 0.925rem;
   letter-spacing: -0.01em;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .btn-back .back-icon {
   color: var(--measure-color, #38bdf8);
   font-size: 1.05rem;
-  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease, filter 0.2s ease;
+  transition: color 0.2s ease, filter 0.2s ease;
 }
 
 .btn-back:hover {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
   border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.4);
   color: #ffffff;
-  transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(var(--measure-color-rgb, 56, 189, 248), 0.18);
 }
 
 .btn-back:hover .back-icon {
-  transform: translateX(-3px);
   filter: brightness(1.2);
-}
-
-.btn-back:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .btn-measure {
@@ -1656,7 +1649,6 @@ export default {
   padding: 0.5rem 1.15rem;
   font-size: 0.925rem;
   letter-spacing: -0.01em;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
@@ -1664,12 +1656,7 @@ export default {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
   border-color: var(--measure-color, #38bdf8);
   color: #ffffff;
-  transform: translateY(-1px);
   box-shadow: 0 4px 14px rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
-}
-
-.btn-measure:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
 }
 
 .btn-measure-outline {
@@ -1680,7 +1667,6 @@ export default {
   border-radius: 0.75rem;
   padding: 0.45rem 1rem;
   font-size: 0.875rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .btn-measure-outline:hover {
@@ -1688,12 +1674,7 @@ export default {
   border-color: var(--measure-color, #38bdf8);
   border-style: solid;
   color: #ffffff;
-  transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
-}
-
-.btn-measure-outline:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .badge-mock-indicator {
@@ -1886,13 +1867,6 @@ export default {
   height: 0.45rem;
   background-color: #34d399;
   border-radius: 50%;
-  animation: pulse-glow 1.5s infinite ease-in-out;
-}
-
-@keyframes pulse-glow {
-  0% { transform: scale(0.9); opacity: 0.8; }
-  50% { transform: scale(1.3); opacity: 1; box-shadow: 0 0 10px #34d399; }
-  100% { transform: scale(0.9); opacity: 0.8; }
 }
 
 .badge-duration-pill {

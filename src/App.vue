@@ -37,6 +37,33 @@ export default {
       isMockSimulating: false,
       mockNotification: null,
       mockNotificationTimeout: null,
+      selectedBgGradient: 'default',
+      bgGradients: [
+        {
+          id: 'default',
+          name: 'Midnight Glow (Padrão)',
+          badge: 'Default',
+          description: 'Original deep blue glow with atmospheric night sky tones.',
+          cssClass: 'bg-gradient-default',
+          colors: ['#5c9cff', '#080d2c']
+        },
+        {
+          id: 'cyber-violet',
+          name: 'Cyber Violet',
+          badge: 'Neon',
+          description: 'Electric violet and magenta neon glow with deep amethyst undertones.',
+          cssClass: 'bg-gradient-cyber-violet',
+          colors: ['#a855f7', '#130a2a']
+        },
+        {
+          id: 'christmas',
+          name: 'Christmas Festive',
+          badge: 'Holiday',
+          description: 'Festive holiday glow with rich crimson red, pine green, and warm golden accents.',
+          cssClass: 'bg-gradient-christmas',
+          colors: ['#ef4444', '#10b981', '#f59e0b']
+        }
+      ],
       mockCustom: {
         housePower: 2450,
         solarPower: 3820,
@@ -137,6 +164,9 @@ export default {
     showTotal(newVal) {
       this.saveConfig();
     },
+    selectedBgGradient(newVal) {
+      this.saveConfig();
+    },
     houseData(data) {
       gsap.to(this, {duration: 6, houseDataPower: Number(data?.Power ?? 0) || 0})
     },
@@ -145,21 +175,16 @@ export default {
     }
   },
   computed: {
-    mainGlowClass() {
-      if (!this.energyConfig.contractedPowerKw || !this.houseData || (this.houseData?.Power ?? 0) === 0) return 'bg-main-glow';
-
-      const usagePercent = ((this.houseData?.Power ?? 0) / (this.energyConfig.contractedPowerKw * 1000)) * 100;
-
-      if (this.energyConfig.dangerThreshold > 0 && usagePercent >= this.energyConfig.dangerThreshold) {
-        return 'bg-main-glow-danger';
-      } else if (this.energyConfig.warningThreshold > 0 && usagePercent >= this.energyConfig.warningThreshold) {
-        return 'bg-main-glow-warning';
-      }
-
-      return 'bg-main-glow';
+    currentBgClass() {
+      const gradient = this.bgGradients?.find(g => g.id === this.selectedBgGradient);
+      return gradient ? gradient.cssClass : 'bg-gradient-default';
     }
   },
   methods: {
+    setBgGradient(gradientId) {
+      this.selectedBgGradient = gradientId;
+      this.saveConfig();
+    },
     saveConfig() {
       window.localStorage.setItem("myIotServer", this.myIotServer);
       window.localStorage.setItem("showHouse", this.showHouse);
@@ -171,6 +196,7 @@ export default {
       window.localStorage.setItem("showTotalToday", this.showTotalToday);
       window.localStorage.setItem("showTotalMonth", this.showTotalMonth);
       window.localStorage.setItem("showTotal", this.showTotal);
+      window.localStorage.setItem("selectedBgGradient", this.selectedBgGradient);
       window.localStorage.setItem("energyConfig", JSON.stringify(this.energyConfig));
 
       fetch('http://' + this.myIotServer + '/energyConfig', {
@@ -612,6 +638,12 @@ export default {
     if (window.localStorage.getItem("showTotal")) {
       this.showTotal = window.localStorage.getItem("showTotal") === 'true';
     }
+    if (window.localStorage.getItem("selectedBgGradient")) {
+      const savedGradient = window.localStorage.getItem("selectedBgGradient");
+      if (this.bgGradients.some(g => g.id === savedGradient)) {
+        this.selectedBgGradient = savedGradient;
+      }
+    }
     if (window.localStorage.getItem("energyConfig")) {
       try {
         const storedConfig = JSON.parse(window.localStorage.getItem("energyConfig"));
@@ -660,7 +692,7 @@ export default {
 </script>
 
 <template>
-  <div class="vh-100 vh-100 m-0 text-light rounded-5 d-flex flex-column justify-content-between overflow-hidden" :class="mainGlowClass">
+  <div class="vh-100 m-0 text-light rounded-5 d-flex flex-column justify-content-between overflow-hidden" :class="currentBgClass">
 
     <!-- Top Hero Section: Clock & Weather -->
     <div class="top-hero-section d-flex flex-column align-items-center justify-content-center pt-3 pb-2 px-3" v-if="(showClock || showWeather) && !selectedPower">
@@ -814,6 +846,11 @@ export default {
               </li>
               <li class="nav-item flex-fill" role="presentation">
                 <button class="nav-link w-100 rounded-3 custom-tab-btn" id="energy-tab" data-bs-toggle="tab" data-bs-target="#energy" type="button" role="tab" aria-controls="energy" aria-selected="false">Energy</button>
+              </li>
+              <li class="nav-item flex-fill" role="presentation">
+                <button class="nav-link w-100 rounded-3 custom-tab-btn" id="theme-tab" data-bs-toggle="tab" data-bs-target="#theme" type="button" role="tab" aria-controls="theme" aria-selected="false">
+                  <i class="bi bi-palette-fill me-1"></i> Theme
+                </button>
               </li>
               <li class="nav-item flex-fill" role="presentation">
                 <button class="nav-link w-100 rounded-3 custom-tab-btn" id="mock-tab" data-bs-toggle="tab" data-bs-target="#mock" type="button" role="tab" aria-controls="mock" aria-selected="false">
@@ -1058,6 +1095,102 @@ export default {
                     <div class="col-md-4" v-if="energyConfig.vat.useReduced">
                       <label class="form-label small fw-medium">Threshold (kWh)</label>
                       <input type="number" class="form-control" v-model.number="energyConfig.vat.reducedRateKwh">
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Theme Tab Pane -->
+              <div class="tab-pane fade" id="theme" role="tabpanel" aria-labelledby="theme-tab">
+                
+                <!-- Submenu Navigation -->
+                <ul class="nav nav-pills mb-3 gap-2 pb-2 border-bottom border-light-subtle" id="themeSubTabs" role="tablist">
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link active rounded-pill px-3 py-1.5 fw-semibold d-flex align-items-center gap-1.5 theme-subtab-btn" id="theme-bg-tab" data-bs-toggle="pill" data-bs-target="#theme-bg" type="button" role="tab" aria-controls="theme-bg" aria-selected="true">
+                      <i class="bi bi-image-fill"></i>
+                      <span>Background</span>
+                    </button>
+                  </li>
+                </ul>
+
+                <!-- Submenu Content -->
+                <div class="tab-content" id="themeSubTabsContent">
+                  <!-- Background Submenu Pane -->
+                  <div class="tab-pane fade show active" id="theme-bg" role="tabpanel" aria-labelledby="theme-bg-tab">
+                    <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div>
+                          <h6 class="mb-1 fw-bold text-muted text-uppercase small">Fundo & Gradientes</h6>
+                          <div class="small text-muted">Escolha um gradiente de fundo para o dashboard. A seleção é guardada automaticamente.</div>
+                        </div>
+                        <div class="badge bg-primary bg-opacity-10 text-primary px-3 py-1.5 rounded-pill fw-semibold">
+                          <i class="bi bi-palette-fill me-1"></i> {{ bgGradients.find(g => g.id === selectedBgGradient)?.name || 'Default' }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="row g-3">
+                      <div class="col-md-6 col-12" v-for="gradient in bgGradients" :key="gradient.id">
+                        <div 
+                          class="gradient-option-card p-3 bg-white rounded-3 h-100 d-flex flex-column justify-content-between"
+                          :class="{ 'gradient-card-selected': selectedBgGradient === gradient.id }"
+                          role="button"
+                          tabindex="0"
+                          @click="setBgGradient(gradient.id)"
+                          @keydown.enter="setBgGradient(gradient.id)"
+                          @keydown.space.prevent="setBgGradient(gradient.id)"
+                        >
+                          <div>
+                            <!-- Preview Box -->
+                            <div class="gradient-preview-box rounded-3 mb-3 d-flex align-items-center justify-content-center position-relative overflow-hidden" :class="gradient.cssClass">
+                              <div class="gradient-preview-overlay d-flex align-items-center justify-content-center">
+                                <span v-if="selectedBgGradient === gradient.id" class="badge bg-white text-dark shadow-sm px-2.5 py-1.5 rounded-pill fw-bold d-flex align-items-center gap-1.5">
+                                  <i class="bi bi-check-circle-fill text-primary"></i> Ativo
+                                </span>
+                                <span v-else class="badge bg-dark bg-opacity-75 text-light px-2.5 py-1 rounded-pill fw-medium preview-badge">
+                                  Clique para aplicar
+                                </span>
+                              </div>
+                            </div>
+
+                            <!-- Card Header -->
+                            <div class="d-flex align-items-center justify-content-between mb-1">
+                              <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                                <span>{{ gradient.name }}</span>
+                                <span v-if="gradient.badge" class="badge bg-secondary bg-opacity-10 text-secondary fw-semibold font-monospace" style="font-size: 0.7rem;">
+                                  {{ gradient.badge }}
+                                </span>
+                              </h6>
+                              <div class="gradient-color-dots d-flex align-items-center gap-1">
+                                <span 
+                                  v-for="(color, idx) in gradient.colors" 
+                                  :key="idx" 
+                                  class="color-dot rounded-circle" 
+                                  :style="{ backgroundColor: color }"
+                                ></span>
+                              </div>
+                            </div>
+
+                            <!-- Card Description -->
+                            <p class="small text-muted mb-3">{{ gradient.description }}</p>
+                          </div>
+
+                          <!-- Card Footer Button / Indicator -->
+                          <div class="d-flex justify-content-between align-items-center pt-2 border-top border-light">
+                            <span class="small font-monospace" :class="selectedBgGradient === gradient.id ? 'text-primary fw-bold' : 'text-muted'">
+                              {{ selectedBgGradient === gradient.id ? '✓ Selecionado' : 'Disponível' }}
+                            </span>
+                            <button 
+                              type="button" 
+                              class="btn btn-sm px-3 py-1 rounded-pill fw-semibold"
+                              :class="selectedBgGradient === gradient.id ? 'btn-primary' : 'btn-outline-secondary'"
+                              @click.stop="setBgGradient(gradient.id)"
+                            >
+                              {{ selectedBgGradient === gradient.id ? 'Ativo' : 'Aplicar' }}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1322,22 +1455,23 @@ body {
     background: linear-gradient(180deg, #0d143c 0%, #080d2c 100%);
 }
 
+/* BACKGROUND GRADIENT PRESETS */
+.bg-gradient-default,
 .bg-main-glow {
     background: radial-gradient(ellipse at top, rgba(92, 156, 255, 0.2) 0%, rgba(5, 8, 28, 0) 100%),
                 linear-gradient(180deg, #080d2c 0%, #05081c 100%);
-    transition: background 1s ease;
 }
 
-.bg-main-glow-warning {
-    background: radial-gradient(ellipse at top, rgba(255, 218, 106, 0.4) 0%, rgba(5, 8, 28, 0) 100%),
-                linear-gradient(180deg, #332b00 0%, #05081c 100%);
-    transition: background 1s ease;
+.bg-gradient-cyber-violet {
+    background: radial-gradient(ellipse at top, rgba(168, 85, 247, 0.25) 0%, rgba(15, 7, 34, 0) 100%),
+                linear-gradient(180deg, #130a2a 0%, #080414 100%);
 }
 
-.bg-main-glow-danger {
-    background: radial-gradient(ellipse at top, rgba(220, 53, 69, 0.4) 0%, rgba(5, 8, 28, 0) 100%),
-                linear-gradient(180deg, #3c0d0d 0%, #05081c 100%);
-    transition: background 1s ease;
+.bg-gradient-christmas {
+    background: radial-gradient(circle at 20% 0%, rgba(239, 68, 68, 0.28) 0%, transparent 60%),
+                radial-gradient(circle at 80% 0%, rgba(16, 185, 129, 0.25) 0%, transparent 60%),
+                radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.15) 0%, transparent 50%),
+                linear-gradient(180deg, #18090d 0%, #08140c 50%, #030a06 100%);
 }
 
 .bg-gradient-dark {
@@ -1367,13 +1501,8 @@ body {
 
 .btn {
   border-radius: 0.75rem;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   font-weight: 600;
   user-select: none;
-}
-
-.btn:active {
-  transform: scale(0.98);
 }
 
 .btn:focus-visible {
@@ -1394,7 +1523,6 @@ body {
   font-size: 0.95rem;
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   text-decoration: none;
 }
@@ -1404,22 +1532,15 @@ body {
   border-color: rgba(56, 189, 248, 0.4);
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 12px rgba(56, 189, 248, 0.2);
-  transform: translateY(-1px);
-}
-
-.btn-config-simple:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .config-btn-icon {
   color: #38bdf8;
   font-size: 1.15rem;
-  transition: transform 0.3s ease, color 0.2s ease;
 }
 
 .btn-config-simple:hover .config-btn-icon {
   color: #7dd3fc;
-  transform: rotate(30deg);
 }
 
 .config-btn-text {
@@ -1431,13 +1552,11 @@ body {
 
 /* Modal Buttons Styling */
 .custom-btn-close {
-  transition: transform 0.2s ease, opacity 0.2s ease;
   border-radius: 0.5rem;
   padding: 0.5rem;
 }
 
 .custom-btn-close:hover {
-  transform: scale(1.1);
   opacity: 1;
 }
 
@@ -1475,18 +1594,12 @@ body {
   border-radius: 0 0.5rem 0.5rem 0;
   padding: 0.6rem 1.25rem;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
 }
 
 .btn-apply:hover {
   background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
   color: #ffffff !important;
   box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-  transform: translateY(-1px);
-}
-
-.btn-apply:active {
-  transform: translateY(0) scale(0.98);
 }
 
 /* Billing Cycle Segmented Control Buttons */
@@ -1496,7 +1609,6 @@ body {
   font-size: 0.9rem;
   padding: 0.5rem 0.75rem;
   background: transparent;
-  transition: all 0.2s ease;
 }
 
 .btn-cycle-option:hover {
@@ -1518,7 +1630,6 @@ body {
   color: #475569;
   border-radius: 0.65rem;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
 }
 
 .btn-modal-cancel:hover {
@@ -1534,18 +1645,12 @@ body {
   border-radius: 0.65rem;
   font-size: 0.95rem;
   box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-  transition: all 0.2s ease;
 }
 
 .btn-modal-save:hover {
   background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
   color: #ffffff;
   box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
-  transform: translateY(-1px);
-}
-
-.btn-modal-save:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .text-info {
@@ -1639,47 +1744,6 @@ body, html, #app {
   background: #05081c !important;
 }
 
-.blink-1 {
-  -webkit-animation: blink-1 5s infinite both;
-  animation: blink-1 5s infinite both;
-}
-
-/* ----------------------------------------------
- * Generated by Animista on 2024-2-21 20:38:34
- * Licensed under FreeBSD License.
- * See http://animista.net/license for more info.
- * w: http://animista.net, t: @cssanimista
- * ---------------------------------------------- */
-
-/**
- * ----------------------------------------
- * animation blink-1
- * ----------------------------------------
- */
-@-webkit-keyframes blink-1 {
-  0%,
-  50%,
-  100% {
-    opacity: 1;
-  }
-  25%,
-  75% {
-    opacity: 0;
-  }
-}
-
-@keyframes blink-1 {
-  0%,
-  50%,
-  100% {
-    opacity: 1;
-  }
-  25%,
-  75% {
-    opacity: 0;
-  }
-}
-
 .blink-2 {
   -webkit-animation: blink-2 3s infinite both;
   animation: blink-2 3s infinite both;
@@ -1728,18 +1792,12 @@ body, html, #app {
   border: none;
   font-size: 0.95rem;
   box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .btn-mock-primary:hover {
   background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
   color: #ffffff !important;
   box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
-  transform: translateY(-1px);
-}
-
-.btn-mock-primary:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .btn-mock-sim {
@@ -1748,14 +1806,12 @@ body, html, #app {
   color: #0f172a;
   font-size: 0.95rem;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .btn-mock-sim:hover {
   background: #f8fafc;
   border-color: #94a3b8;
   color: #0369a1;
-  transform: translateY(-1px);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
 }
 
@@ -1765,20 +1821,6 @@ body, html, #app {
   color: #991b1b;
   font-size: 0.95rem;
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  animation: pulse-border 2s infinite;
-}
-
-@keyframes pulse-border {
-  0% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
-  }
-  70% {
-    box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
-  }
 }
 
 .btn-mock-reset {
@@ -1786,14 +1828,12 @@ body, html, #app {
   border: 1px solid #e2e8f0;
   color: #64748b;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
 }
 
 .btn-mock-reset:hover {
   background: #e2e8f0;
   color: #1e293b;
   border-color: #cbd5e1;
-  transform: translateY(-1px);
 }
 
 .mock-scenario-card {
@@ -1810,5 +1850,77 @@ body, html, #app {
 
 .mock-scenario-card:active {
   transform: translateY(0) scale(0.98);
+}
+
+/* Theme Sub-Tabs */
+.theme-subtab-btn {
+  color: #64748b;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  transition: all 0.2s ease;
+  font-size: 0.85rem;
+}
+
+.theme-subtab-btn:hover:not(.active) {
+  color: #1e293b;
+  background: #e2e8f0;
+}
+
+.theme-subtab-btn.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+/* Gradient Selector Cards */
+.gradient-option-card {
+  border: 2px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.gradient-option-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  border-color: #94a3b8;
+}
+
+.gradient-option-card.gradient-card-selected {
+  border-color: #0284c7;
+  background-color: #f0f9ff !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2), 0 8px 20px rgba(2, 132, 199, 0.12);
+}
+
+.gradient-preview-box {
+  height: 64px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.3);
+}
+
+.gradient-preview-overlay {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-badge {
+  opacity: 0.85;
+  transition: opacity 0.2s ease;
+  font-size: 0.75rem;
+}
+
+.gradient-option-card:hover .preview-badge {
+  opacity: 1;
+}
+
+.color-dot {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  display: inline-block;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 </style>

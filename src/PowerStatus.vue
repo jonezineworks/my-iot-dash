@@ -114,7 +114,7 @@ export default {
             const usagePercent = ((this.data?.Power ?? 0) / this.contractedPower) * 100;
 
             if (this.dangerThreshold > 0 && usagePercent >= this.dangerThreshold) {
-                return 'text-danger blink-1';
+                return 'text-danger';
             } else if (this.warningThreshold > 0 && usagePercent >= this.warningThreshold) {
                 return 'text-warning';
             }
@@ -164,13 +164,7 @@ export default {
     background: linear-gradient(180deg, rgba(var(--measure-color-rgb, 56, 189, 248), 0.5) 0%, rgba(255, 255, 255, 0.03) 100%);
     border-radius: 1.5rem;
     overflow: hidden;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 18px -4px rgba(var(--measure-color-rgb, 56, 189, 248), 0.18);
-}
-
-.measure-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.6), 0 0 25px 0px rgba(var(--measure-color-rgb, 56, 189, 248), 0.32);
 }
 
 .lucien-card-inner {
@@ -346,34 +340,5 @@ export default {
 
 .text-danger-status {
     color: #dc3545 !important;
-}
-
-.blink-1 {
-    -webkit-animation: blink-1 1s infinite both;
-    animation: blink-1 1s infinite both;
-}
-
-@-webkit-keyframes blink-1 {
-    0%,
-    50%,
-    100% {
-        opacity: 1;
-    }
-    25%,
-    75% {
-        opacity: 0;
-    }
-}
-
-@keyframes blink-1 {
-    0%,
-    50%,
-    100% {
-        opacity: 1;
-    }
-    25%,
-    75% {
-        opacity: 0;
-    }
 }
 </style>
