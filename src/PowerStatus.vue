@@ -1,11 +1,10 @@
 <template>
     <div 
-        class="m-auto cursor-pointer lucien-card measure-card" 
+        class="m-auto cursor-pointer lucien-card measure-card d-flex flex-column justify-content-between p-4" 
         :class="'measure-' + (type || 'house')" 
         style="min-width: 17.5rem;" 
         @click="$emit('show-detail')"
     >
-        <div class="lucien-card-inner d-flex flex-column justify-content-between p-4">
             <!-- Card Header: Title & Icon Avatar -->
             <div class="card-header-bar d-flex align-items-center gap-2 mb-3">
                 <div class="icon-avatar d-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
@@ -18,9 +17,8 @@
             <div class="text-end my-2">
                 <div class="metric-label text-secondary text-uppercase mb-1">Potência Atual</div>
                 <div class="d-flex align-items-baseline justify-content-end" :class="(data?.Power ?? 0) === 0 ? 'opacity-40' : ''">
-                    <h1 class="mb-0 power-value text-monospace fw-bold status-transition" :class="statusClass">
-                        {{ dataPowerEffect.toFixed(0) }}
-                    </h1>
+                    <!-- Text is written by paintPower() to avoid re-rendering the card on every animation frame -->
+                    <h1 ref="powerValue" class="mb-0 power-value text-monospace fw-bold status-transition" :class="statusClass"></h1>
                     <span class="power-unit ms-2 fw-semibold status-transition" :class="statusClass ? statusClass : 'text-measure'">
                         W
                     </span>
@@ -85,7 +83,6 @@
                 </div>
 
             </div>
-        </div>
     </div>
 </template>
 
@@ -122,14 +119,31 @@ export default {
             return '';
         }
     },
-    data() {
-        return {
-            dataPowerEffect: 0,
+    created() {
+        // Deliberately not reactive
+        this.powerTween = {value: Number(this.data?.Power ?? 0) || 0};
+    },
+    mounted() {
+        this.paintPower();
+    },
+    beforeUnmount() {
+        gsap.killTweensOf(this.powerTween);
+    },
+    methods: {
+        paintPower() {
+            const el = this.$refs.powerValue;
+            const text = this.powerTween.value.toFixed(0);
+            if (el && el.textContent !== text) el.textContent = text;
         }
     },
     watch: {
         data(data) {
-            gsap.to(this, {duration: 6, dataPowerEffect: Number(data?.Power ?? 0) || 0})
+            gsap.to(this.powerTween, {
+                duration: 6,
+                value: Number(data?.Power ?? 0) || 0,
+                overwrite: true,
+                onUpdate: this.paintPower
+            });
         }
     },
 }
@@ -159,18 +173,8 @@ export default {
 
 /* Card Container & Ambient Lighting */
 .measure-card {
-    position: relative;
-    padding: 1px;
-    background: linear-gradient(180deg, rgba(var(--measure-color-rgb, 56, 189, 248), 0.5) 0%, rgba(255, 255, 255, 0.03) 100%);
-    border-radius: 1.5rem;
-    overflow: hidden;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 18px -4px rgba(var(--measure-color-rgb, 56, 189, 248), 0.18);
-}
-
-.lucien-card-inner {
     background: linear-gradient(180deg, #131b38 0%, #090e24 100%);
-    border-radius: calc(1.5rem - 1px);
-    height: 100%;
+    border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.3);
 }
 
 .cursor-pointer {
@@ -229,7 +233,6 @@ export default {
     border: 1px solid rgba(245, 158, 11, 0.16);
     border-radius: 0.75rem;
     padding: 0.35rem 0.65rem;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .total-label {
@@ -289,10 +292,6 @@ export default {
     font-weight: 800;
     letter-spacing: -0.02em;
     color: white;
-    background: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 2px 4px rgba(234, 179, 8, 0.25));
     font-feature-settings: "tnum";
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -301,7 +300,6 @@ export default {
 .price-total {
     font-size: 2.05rem;
     font-weight: 800;
-    filter: drop-shadow(0 2px 6px rgba(234, 179, 8, 0.38));
 }
 
 .unit-price {
@@ -312,7 +310,6 @@ export default {
     text-align: left;
     flex-shrink: 0;
     color: #f59e0b !important;
-    text-shadow: 0 1px 3px rgba(245, 158, 11, 0.3);
 }
 
 .opacity-40 {
@@ -324,7 +321,7 @@ export default {
 }
 
 .text-monospace {
-    font-family: "Chivo Mono", monospace;
+    font-family: "Chivo Mono Variable", monospace;
     font-optical-sizing: auto;
     font-weight: 600;
     font-style: normal;

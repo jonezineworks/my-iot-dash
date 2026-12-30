@@ -1,3 +1,7 @@
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
+import '@fontsource-variable/plus-jakarta-sans/wght-italic.css'
+import '@fontsource-variable/chivo-mono/wght.css'
+import '@fontsource-variable/chivo-mono/wght-italic.css'
 import './assets/main.css'
 
 import { createApp } from 'vue'

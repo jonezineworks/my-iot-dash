@@ -24,11 +24,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/chivo-mono": "^6.0.1",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
     "@popperjs/core": "^2.11.8",
     "@vue/cli-service": "^5.0.8",
     "bootstrap": "^5.3.2",
     "bootstrap-icons": "^1.11.3",
     "gsap": "^3.12.5",
+    "highcharts": "^13.1.1",
     "vue": "^3.4.15"
   },
   "devDependencies": {

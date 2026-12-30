@@ -1,30 +1,123 @@
 <template>
   <div class="flex-fill d-flex flex-column p-3 p-md-4 overflow-hidden power-detail-container" :class="'measure-' + (type || 'house')">
-    <div class="mb-3 mb-md-4 header-container">
-      <div class="header-left d-flex align-items-center">
-        <button type="button" class="btn btn-back d-flex align-items-center gap-2" @click="$emit('close')">
-          <i class="bi bi-arrow-left back-icon"></i> <span>Voltar</span>
-        </button>
-      </div>
+    <!-- REDESIGNED HEADER BAR & HERO KPIS -->
+    <div class="mb-3 header-section">
+      <!-- Row 1: App Navigation, Page Identity & Quick Actions -->
+      <div class="header-nav-bar d-flex align-items-center justify-content-between gap-3 mb-2.5">
+        <!-- Left: Back Button + Title Block -->
+        <div class="d-flex align-items-center gap-2.5 min-w-0">
+          <button type="button" class="btn btn-back d-flex align-items-center gap-2 flex-shrink-0" @click="$emit('close')">
+            <i class="bi bi-arrow-left back-icon"></i> <span>Voltar</span>
+          </button>
 
-      <div class="header-center d-flex align-items-center justify-content-center gap-2.5">
-        <div class="icon-avatar d-flex align-items-center justify-content-center rounded-3 flex-shrink-0">
-          <i class="bi" :class="titleIcon"/>
+          <div class="title-block d-flex align-items-center gap-2 min-w-0">
+            <i class="bi title-icon flex-shrink-0" :class="titleIcon"/>
+            <div class="title-text-block min-w-0">
+              <div class="page-eyebrow text-uppercase text-truncate">{{ isCarSession ? 'Histórico de Carregamento' : 'Histórico de Consumo' }}</div>
+              <h2 class="mb-0 page-title fw-bold text-light text-truncate">{{ title }}</h2>
+            </div>
+          </div>
         </div>
-        <div class="mx-3 text-start">
-          <h2 class="mb-0 page-title fw-bold text-light">{{ title }}</h2>
-          <span class="page-subtitle text-uppercase">{{ isCarSession ? 'Histórico de Carregamento' : 'Histórico de Consumo' }}</span>
-        </div>
-      </div>
 
-      <div class="header-right d-flex align-items-center justify-content-end gap-2">
-        <span v-if="isUsingMockData || isMockActive" class="badge badge-mock-indicator d-inline-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-pill" title="A apresentar dados simulados">
+        <!-- Right: Single compact KPI strip (same row as back button & title) -->
+        <div class="header-kpis-grid">
+        <!-- Car Sessions KPIs -->
+        <template v-if="isCarSession">
+          <!-- KPI 1: Sessions Count -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiSessionsLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="loading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-light fw-bold text-monospace">{{ sessions.length }}</span>
+                  <span class="kpi-hero-unit text-measure fw-bold">{{ sessions.length === 1 ? 'sessão' : 'sessões' }}</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Total Energy -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiTotalLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="loading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-light fw-bold text-monospace">{{ formatKpiTotal(sessionsTotalKwh) }}</span>
+                  <span class="kpi-hero-unit text-measure fw-bold">kWh</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Total Cost -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiCostLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="loading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-warning fw-bold text-monospace">{{ sessionsTotalCost.toFixed(2) }}</span>
+                  <span class="kpi-hero-unit text-warning fw-bold">€</span>
+                </template>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Consumption History KPIs -->
+        <template v-else>
+          <!-- KPI 1: Total Energy -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiTotalLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="graphLoading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-light fw-bold text-monospace">{{ formatKpiTotal(graphTotalKwh) }}</span>
+                  <span class="kpi-hero-unit text-measure fw-bold">kWh</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Total Cost -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiCostLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="graphLoading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-warning fw-bold text-monospace">{{ graphTotalCost.toFixed(2) }}</span>
+                  <span class="kpi-hero-unit text-warning fw-bold">€</span>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Peak Consumption -->
+          <div class="kpi-hero-card d-flex align-items-center gap-2.5 rounded-3">
+            <div class="kpi-hero-content d-flex flex-column justify-content-center min-w-0">
+              <span class="kpi-hero-label text-secondary text-uppercase fw-semibold text-truncate">{{ kpiPeakLabel }}</span>
+              <div class="d-flex align-items-baseline gap-1.5 lh-1">
+                <span v-if="graphLoading" class="kpi-hero-loading opacity-50">--</span>
+                <template v-else>
+                  <span class="kpi-hero-val text-light fw-bold text-monospace">{{ graphPeakDay ? formatKpiPeak(graphPeakDay.powerKwh) : '0' }}</span>
+                  <span class="kpi-hero-unit text-measure fw-bold">kWh</span>
+                  <span v-if="graphPeakDay" class="kpi-hero-sub text-secondary small ms-1 text-truncate">{{ graphPeakDay.formattedShortDate }}</span>
+                </template>
+              </div>
+            </div>
+          </div>
+        </template>
+        </div>
+
+        <!-- Mock Indicator -->
+        <span v-if="isUsingMockData || isMockActive" class="badge badge-mock-indicator d-inline-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-pill flex-shrink-0" title="A apresentar dados simulados">
           <i class="bi bi-stars text-warning"></i>
-          <span class="d-none d-sm-inline">Mock</span>
+          <span>Mock</span>
         </span>
-        <button type="button" class="btn btn-measure btn-sm px-3 d-flex align-items-center gap-2 rounded-3" @click="refreshData" :disabled="loading || graphLoading">
-          <i class="bi bi-arrow-clockwise" :class="(loading || graphLoading) ? 'spin' : ''"></i> <span>Atualizar</span>
-        </button>
       </div>
     </div>
 
@@ -34,7 +127,6 @@
       <!-- Sessions Cards Column (Full width & scrollable) -->
       <div class="flex-fill overflow-hidden d-flex flex-column">
         <div class="lucien-card flex-fill overflow-hidden d-flex flex-column">
-          <div class="lucien-card-inner d-flex flex-column p-0 flex-fill overflow-hidden">
             
             <!-- Header Bar with Period Filter & Date Stepper (Matching Consumption History Style) -->
             <div class="chart-header-toolbar p-2.5 p-md-3 border-bottom border-secondary border-opacity-25 flex-shrink-0">
@@ -42,16 +134,6 @@
                 
                 <!-- LEFT ZONE: Card Header Title & Period Filter Selectors -->
                 <div class="header-zone header-zone-left d-flex align-items-center gap-2 gap-sm-3 flex-wrap">
-                  <div class="d-flex align-items-center gap-2 title-group">
-                    <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
-                      <i class="bi bi-clock-history"></i>
-                    </div>
-                    <div>
-                      <h4 class="section-title mb-0">Histórico de Sessões</h4>
-                      <span class="text-secondary small d-none d-xxl-inline">{{ sessionsSubtitle }}</span>
-                    </div>
-                  </div>
-
                   <!-- Period Selectors (Hoje | Mês | Ano) -->
                   <div class="btn-group btn-group-sm period-filter-group" role="group">
                     <button 
@@ -81,8 +163,12 @@
                   </div>
                 </div>
 
-                <!-- CENTER ZONE: Specific Month / Year Navigation Stepper -->
-                <div class="header-zone header-zone-center d-flex align-items-center justify-content-center">
+                <!-- RIGHT ZONE: Specific Month / Year Navigation Stepper -->
+                <div class="header-zone header-zone-center d-flex align-items-center justify-content-end gap-2">
+                  <!-- Small Refresh Button -->
+                  <button type="button" class="btn btn-refresh-sm" @click="refreshData" :disabled="loading || graphLoading" title="Atualizar" aria-label="Atualizar">
+                    <i class="bi bi-arrow-clockwise" :class="(loading || graphLoading) ? 'spin' : ''"></i>
+                  </button>
                   <!-- Month Stepper (Visible in month mode) -->
                   <div v-if="selectedPeriod === 'month'" class="period-stepper-control d-flex align-items-center rounded-3">
                     <button type="button" class="btn btn-stepper" @click="prevMonth" title="Mês anterior">
@@ -110,55 +196,6 @@
                     <i class="bi bi-calendar-check text-measure me-1.5 opacity-75"></i>
                     <span class="stepper-label text-light fw-bold text-nowrap">{{ todayTitle }}</span>
                   </div>
-                </div>
-
-                <!-- RIGHT ZONE: Sessions KPIs -->
-                <div class="header-zone header-zone-right d-flex align-items-center justify-content-end gap-2 flex-wrap">
-                  <template v-if="!loading && !error">
-                    <!-- Total Sessions KPI Pill -->
-                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                      <div class="compact-kpi-icon sessions-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                        <i class="bi bi-ev-station"></i>
-                      </div>
-                      <div class="d-flex flex-column justify-content-center">
-                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiSessionsLabel }}</span>
-                        <div class="d-flex align-items-baseline gap-1 lh-1">
-                          <span class="compact-kpi-val text-light fw-bold text-monospace">{{ sessions.length }}</span>
-                          <span class="compact-kpi-unit text-measure fw-bold">{{ sessions.length === 1 ? 'sessão' : 'sessões' }}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <template v-if="sessions.length > 0">
-                      <!-- Total Energy KPI Pill -->
-                      <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                        <div class="compact-kpi-icon total-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                          <i class="bi bi-lightning-charge-fill"></i>
-                        </div>
-                        <div class="d-flex flex-column justify-content-center">
-                          <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiTotalLabel }}</span>
-                          <div class="d-flex align-items-baseline gap-1 lh-1">
-                            <span class="compact-kpi-val text-light fw-bold text-monospace">{{ formatKpiTotal(sessionsTotalKwh) }}</span>
-                            <span class="compact-kpi-unit text-measure fw-bold">kWh</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Total Price / Cost KPI Pill -->
-                      <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                        <div class="compact-kpi-icon cost-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                          <i class="bi bi-currency-euro"></i>
-                        </div>
-                        <div class="d-flex flex-column justify-content-center">
-                          <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiCostLabel }}</span>
-                          <div class="d-flex align-items-baseline gap-1 lh-1">
-                            <span class="compact-kpi-val text-warning fw-bold text-monospace">{{ sessionsTotalCost.toFixed(2) }}</span>
-                            <span class="compact-kpi-unit text-warning fw-bold">€</span>
-                          </div>
-                        </div>
-                      </div>
-                    </template>
-                  </template>
                 </div>
               </div>
             </div>
@@ -198,9 +235,9 @@
             <!-- Sessions Cards in Rows (Table-like Row Cards) -->
             <div v-else class="sessions-scroll-container flex-fill overflow-auto p-3">
               
-              <!-- Column Header Bar (Desktop & Large Screens) -->
-              <div class="session-row-header d-none d-lg-grid mb-2 px-3 text-uppercase text-secondary">
-                <div>Sessão / Horário</div>
+              <!-- Column Header Bar -->
+              <div class="session-row-header d-grid mb-2 px-3 text-uppercase text-secondary">
+                <div>Sessão</div>
                 <div>Estado & Duração</div>
                 <div class="text-end">Energia</div>
                 <div class="text-end">Potência Máx</div>
@@ -218,12 +255,6 @@
                     </div>
                     <div class="session-datetime-info mx-3">
                       <div class="session-date-text fw-bold text-light">{{ formatDate(session.startTime) }}</div>
-                      <div class="session-time-text text-secondary d-flex align-items-center gap-1.5">
-                        <span class="text-monospace">{{ formatTime(session.startTime) }}</span>
-                        <i class="bi bi-arrow-right small opacity-50"></i>
-                        <span v-if="session.endTime" class="text-monospace">{{ formatTime(session.endTime) }}</span>
-                        <span v-else class="text-success fw-semibold">Em curso</span>
-                      </div>
                     </div>
                   </div>
 
@@ -238,8 +269,7 @@
                   </div>
 
                   <!-- Col 3: Energy (kWh) -->
-                  <div class="session-col-metric session-col-energy text-lg-end">
-                    <div class="metric-mobile-label d-lg-none text-secondary">Energia</div>
+                  <div class="session-col-metric session-col-energy text-end">
                     <div class="metric-value-wrap">
                       <span class="val-primary text-light text-monospace">{{ session.energyKwh.toFixed(3) }}</span>
                       <span class="val-unit text-measure ms-1">kWh</span>
@@ -247,8 +277,7 @@
                   </div>
 
                   <!-- Col 4: Max Power (kW / W) -->
-                  <div class="session-col-metric session-col-power text-lg-end">
-                    <div class="metric-mobile-label d-lg-none text-secondary">Potência Máx</div>
+                  <div class="session-col-metric session-col-power text-end">
                     <div class="metric-value-wrap">
                       <span class="val-primary text-light text-monospace">{{ session.maxWatts >= 1000 ? (session.maxWatts / 1000).toFixed(1) : session.maxWatts.toFixed(0) }}</span>
                       <span class="val-unit text-secondary ms-1">{{ session.maxWatts >= 1000 ? 'kW' : 'W' }}</span>
@@ -256,8 +285,7 @@
                   </div>
 
                   <!-- Col 5: Total Cost (€) -->
-                  <div class="session-col-metric session-col-cost text-lg-end">
-                    <div class="metric-mobile-label d-lg-none text-secondary">Custo</div>
+                  <div class="session-col-metric session-col-cost text-end">
                     <div class="metric-value-wrap">
                       <span class="val-primary val-cost-primary text-monospace">{{ (session.totalPrice > 0 && session.totalPrice < 0.01) ? session.totalPrice.toFixed(4) : session.totalPrice.toFixed(2) }}</span>
                       <span class="val-unit val-cost-unit ms-1">€</span>
@@ -269,7 +297,6 @@
 
             </div>
 
-          </div>
         </div>
       </div>
     </div>
@@ -279,24 +306,13 @@
       <!-- SVG Consumption Chart Column (Full Width) -->
       <div class="col-12 h-100 d-flex flex-column overflow-hidden">
         <div class="lucien-card flex-fill overflow-hidden d-flex flex-column">
-          <div class="lucien-card-inner d-flex flex-column p-0 flex-fill overflow-hidden">
             
-            <!-- Chart Header: Left (Title + Period Selectors), Center (Specific Month/Year), Right (KPIs) -->
+            <!-- Chart Header: Title + Period Selectors + Specific Month/Year -->
             <div class="chart-header-toolbar p-2.5 p-md-3 border-bottom border-secondary border-opacity-25 flex-shrink-0">
               <div class="chart-header-grid">
                 
                 <!-- LEFT ZONE: Card Header Title & Period Filter Selectors -->
                 <div class="header-zone header-zone-left d-flex align-items-center gap-2 gap-sm-3 flex-wrap">
-                  <div class="d-flex align-items-center gap-2 title-group">
-                    <div class="section-icon-avatar d-flex align-items-center justify-content-center rounded-2">
-                      <i class="bi bi-bar-chart-line-fill"></i>
-                    </div>
-                    <div>
-                      <h4 class="section-title mb-0">Histórico de Consumo</h4>
-                      <span class="text-secondary small d-none d-xxl-inline">{{ graphSubtitle }}</span>
-                    </div>
-                  </div>
-
                   <!-- Period Selectors (Hoje | Mês | Ano) -->
                   <div class="btn-group btn-group-sm period-filter-group" role="group">
                     <button 
@@ -326,8 +342,12 @@
                   </div>
                 </div>
 
-                <!-- CENTER ZONE: Specific Month / Year Navigation Stepper -->
-                <div class="header-zone header-zone-center d-flex align-items-center justify-content-center">
+                <!-- RIGHT ZONE: Specific Month / Year Navigation Stepper -->
+                <div class="header-zone header-zone-center d-flex align-items-center justify-content-end gap-2">
+                  <!-- Small Refresh Button -->
+                  <button type="button" class="btn btn-refresh-sm" @click="refreshData" :disabled="loading || graphLoading" title="Atualizar" aria-label="Atualizar">
+                    <i class="bi bi-arrow-clockwise" :class="(loading || graphLoading) ? 'spin' : ''"></i>
+                  </button>
                   <!-- Month Stepper (Visible in month mode) -->
                   <div v-if="selectedPeriod === 'month'" class="period-stepper-control d-flex align-items-center rounded-3">
                     <button type="button" class="btn btn-stepper" @click="prevMonth" title="Mês anterior">
@@ -356,55 +376,6 @@
                     <span class="stepper-label text-light fw-bold text-nowrap">{{ todayTitle }}</span>
                   </div>
                 </div>
-
-                <!-- RIGHT ZONE: Compact Proportional KPIs -->
-                <div class="header-zone header-zone-right d-flex align-items-center justify-content-end gap-2 flex-wrap">
-                  <template v-if="!graphLoading && !graphError && graphData.length > 0">
-                    <!-- Total Energy KPI Pill -->
-                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                      <div class="compact-kpi-icon total-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                        <i class="bi bi-lightning-charge-fill"></i>
-                      </div>
-                      <div class="d-flex flex-column justify-content-center">
-                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiTotalLabel }}</span>
-                        <div class="d-flex align-items-baseline gap-1 lh-1">
-                          <span class="compact-kpi-val text-light fw-bold text-monospace">{{ formatKpiTotal(graphTotalKwh) }}</span>
-                          <span class="compact-kpi-unit text-measure fw-bold">kWh</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Total Price / Cost KPI Pill -->
-                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                      <div class="compact-kpi-icon cost-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                        <i class="bi bi-currency-euro"></i>
-                      </div>
-                      <div class="d-flex flex-column justify-content-center">
-                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiCostLabel }}</span>
-                        <div class="d-flex align-items-baseline gap-1 lh-1">
-                          <span class="compact-kpi-val text-warning fw-bold text-monospace">{{ graphTotalCost.toFixed(2) }}</span>
-                          <span class="compact-kpi-unit text-warning fw-bold">€</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Peak KPI Pill -->
-                    <div class="compact-kpi-pill d-flex align-items-center gap-2 rounded-3">
-                      <div class="compact-kpi-icon peak-icon d-flex align-items-center justify-content-center rounded-circle flex-shrink-0">
-                        <i class="bi bi-trophy-fill"></i>
-                      </div>
-                      <div class="d-flex flex-column justify-content-center">
-                        <span class="compact-kpi-label text-secondary text-uppercase fw-semibold">{{ kpiPeakLabel }}</span>
-                        <div class="d-flex align-items-baseline gap-1 lh-1">
-                          <span class="compact-kpi-val text-light fw-bold text-monospace">{{ graphPeakDay ? formatKpiPeak(graphPeakDay.powerKwh) : '0' }}</span>
-                          <span class="compact-kpi-unit text-measure fw-bold">kWh</span>
-                          <span v-if="graphPeakDay" class="compact-kpi-sub text-secondary small ms-1 text-truncate">{{ graphPeakDay.formattedShortDate }}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-
               </div>
             </div>
 
@@ -451,8 +422,8 @@
                   <span v-if="activePoint.isPeak" class="badge badge-peak ms-1">Pico</span>
                 </div>
                 <div v-else class="text-secondary small d-flex align-items-center gap-1.5">
-                  <i class="bi bi-cursor"></i>
-                  <span>Passe o cursor ou toque numa barra para detalhes</span>
+                  <i class="bi bi-hand-index"></i>
+                  <span>Toque numa barra para detalhes</span>
                 </div>
 
                 <div v-if="activePoint" class="d-flex align-items-baseline gap-3">
@@ -469,166 +440,13 @@
                 </div>
               </div>
 
-              <!-- Real Dynamic SVG Bar Chart with Day and Value on Every Bar -->
+              <!-- Highcharts Column Chart with Day and Value on Every Bar -->
               <div class="svg-chart-container flex-fill position-relative d-flex align-items-center justify-content-center overflow-hidden">
-                <svg viewBox="0 0 860 290" class="w-100 h-100 consumption-svg" preserveAspectRatio="none">
-                  <defs>
-                    <!-- Dynamic Theme Linear Gradient -->
-                    <linearGradient :id="'barGradient-' + (type || 'default')" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.95" />
-                      <stop offset="65%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.75" />
-                      <stop offset="100%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.25" />
-                    </linearGradient>
-
-                    <!-- Active Hover Bar Gradient -->
-                    <linearGradient id="barGradientActive" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
-                      <stop offset="40%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.95" />
-                      <stop offset="100%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.5" />
-                    </linearGradient>
-
-                    <!-- Peak Bar Gradient -->
-                    <linearGradient id="barGradientPeak" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#fde047" stop-opacity="0.95" />
-                      <stop offset="60%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.85" />
-                      <stop offset="100%" :stop-color="'var(--measure-color, #38bdf8)'" stop-opacity="0.3" />
-                    </linearGradient>
-                  </defs>
-
-                  <!-- Horizontal Grid Lines and Y-Axis Labels -->
-                  <g class="grid-lines">
-                    <g v-for="(line, lIdx) in chartGridLines" :key="'grid-' + lIdx">
-                      <line 
-                        x1="44" 
-                        :y1="line.y" 
-                        x2="845" 
-                        :y2="line.y" 
-                        :stroke="line.isBase ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.06)'" 
-                        :stroke-width="line.isBase ? '1.5' : '1'"
-                        :stroke-dasharray="line.isBase ? '' : '3,3'"
-                      />
-                      <text 
-                        x="37" 
-                        :y="line.y + 3.5" 
-                        fill="#94a3b8" 
-                        font-size="10" 
-                        text-anchor="end" 
-                        font-family="monospace"
-                      >
-                        {{ line.val }}
-                      </text>
-                    </g>
-                  </g>
-
-                  <!-- Active Hover Guideline -->
-                  <g v-if="hoveredDataIndex !== null && chartSvgPoints[hoveredDataIndex]">
-                    <line 
-                      :x1="chartSvgPoints[hoveredDataIndex].centerX" 
-                      y1="20" 
-                      :x2="chartSvgPoints[hoveredDataIndex].centerX" 
-                      y2="248" 
-                      stroke="rgba(255, 255, 255, 0.35)" 
-                      stroke-width="1.5" 
-                      stroke-dasharray="2,2"
-                    />
-                  </g>
-
-                  <!-- Bars with Day Info and Values -->
-                  <g class="chart-bars">
-                    <g v-for="(pt, idx) in chartSvgPoints" :key="pt.id">
-                      <!-- Bar Rect (When kWh > 0) -->
-                      <rect 
-                        v-if="pt.height > 0"
-                        :x="pt.x" 
-                        :y="pt.y" 
-                        :width="pt.barWidth" 
-                        :height="pt.height" 
-                        :fill="hoveredDataIndex === idx ? 'url(#barGradientActive)' : (pt.isPeak ? 'url(#barGradientPeak)' : 'url(#barGradient-' + (type || 'default') + ')')" 
-                        rx="3" 
-                        :opacity="hoveredDataIndex !== null && hoveredDataIndex !== idx ? '0.45' : '1'"
-                        class="chart-bar-rect"
-                        :class="hoveredDataIndex === idx ? 'bar-active' : ''"
-                      />
-                      
-                      <!-- Zero/Null Indicator Dot -->
-                      <circle 
-                        v-else 
-                        :cx="pt.centerX" 
-                        cy="248" 
-                        r="1.5" 
-                        fill="rgba(255, 255, 255, 0.25)" 
-                      />
-
-                      <!-- Value Text on Top of Each Bar -->
-                      <text 
-                        v-if="pt.height > 0"
-                        :x="pt.centerX" 
-                        :y="Math.max(16, pt.y - 6)" 
-                        :fill="hoveredDataIndex === idx ? '#ffffff' : (pt.isPeak ? '#fde047' : 'rgba(226, 232, 240, 0.88)')" 
-                        :font-size="chartSvgPoints.length <= 15 ? '10' : (chartSvgPoints.length <= 31 ? '8.5' : '7.5')" 
-                        :font-weight="hoveredDataIndex === idx || pt.isPeak ? 'bold' : '600'"
-                        text-anchor="middle"
-                        font-family="system-ui, -apple-system, monospace"
-                        class="chart-bar-value"
-                      >
-                        {{ pt.formattedVal }}
-                      </text>
-
-                      <!-- Active Top Highlight Circle -->
-                      <circle 
-                        v-if="hoveredDataIndex === idx && pt.height > 0"
-                        :cx="pt.centerX" 
-                        :cy="pt.y" 
-                        r="3.5" 
-                        fill="#ffffff" 
-                        :stroke="'var(--measure-color, #38bdf8)'" 
-                        stroke-width="1.5" 
-                      />
-
-                      <!-- Day Label (Day Number for Each Bar) -->
-                      <text 
-                        :x="pt.centerX" 
-                        y="266" 
-                        :fill="hoveredDataIndex === idx ? 'var(--measure-color, #38bdf8)' : (pt.isPeak ? '#fde047' : '#94a3b8')" 
-                        :font-size="chartSvgPoints.length <= 15 ? '11' : (chartSvgPoints.length <= 31 ? '9.5' : '8')" 
-                        :font-weight="hoveredDataIndex === idx || pt.isPeak ? 'bold' : '500'"
-                        text-anchor="middle"
-                        font-family="monospace"
-                        class="chart-day-label"
-                      >
-                        {{ pt.dayNumber }}
-                      </text>
-
-                      <!-- Active Day Indicator Point -->
-                      <circle 
-                        v-if="hoveredDataIndex === idx"
-                        :cx="pt.centerX" 
-                        cy="276" 
-                        r="2" 
-                        fill="var(--measure-color, #38bdf8)" 
-                      />
-
-                      <!-- Invisible Full-Height Trigger Hitbox for Easy Touch/Hover -->
-                      <rect 
-                        :x="pt.slotLeft" 
-                        y="10" 
-                        :width="pt.slotWidth" 
-                        height="275" 
-                        fill="transparent" 
-                        class="chart-hitbox"
-                        @mouseenter="hoveredDataIndex = idx"
-                        @mouseleave="onMouseLeaveSlot(idx)"
-                        @click="hoveredDataIndex = idx"
-                        @touchstart.passive="hoveredDataIndex = idx"
-                      />
-                    </g>
-                  </g>
-                </svg>
+                <div ref="hcChart" class="hc-chart w-100"></div>
               </div>
 
             </div>
 
-          </div>
         </div>
       </div>
     </div>
@@ -636,6 +454,8 @@
 </template>
 
 <script>
+import Highcharts from 'highcharts';
+
 export default {
   name: 'PowerDetail',
   props: {
@@ -768,36 +588,15 @@ export default {
       return max > 0 ? max : 5;
     },
     activePoint() {
-      if (this.hoveredDataIndex !== null && this.chartSvgPoints[this.hoveredDataIndex]) {
-        return this.chartSvgPoints[this.hoveredDataIndex];
+      if (this.hoveredDataIndex !== null && this.chartPoints[this.hoveredDataIndex]) {
+        return this.chartPoints[this.hoveredDataIndex];
       }
       return null;
     },
-    chartSvgPoints() {
+    chartPoints() {
       if (!this.graphData || this.graphData.length === 0) return [];
 
-      const svgWidth = 860;
-      const svgHeight = 290;
-      const paddingLeft = 44;
-      const paddingRight = 18;
-      const paddingTop = 32;
-      const paddingBottom = 42;
-
-      const plotWidth = svgWidth - paddingLeft - paddingRight;
-      const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-      const count = this.graphData.length;
-      const slotWidth = plotWidth / count;
-      const barWidth = Math.max(4, Math.min(count <= 12 ? 38 : (count <= 24 ? 22 : 18), slotWidth * 0.72));
-
-      const maxVal = Math.max(1, this.graphMaxKwh) * 1.18;
-
       return this.graphData.map((pt, index) => {
-        const centerX = paddingLeft + (index + 0.5) * slotWidth;
-        const x = centerX - barWidth / 2;
-        const kwh = pt.powerKwh !== null ? pt.powerKwh : 0;
-        const height = (kwh / maxVal) * plotHeight;
-        const y = paddingTop + plotHeight - height;
         let formattedVal = '0';
         if (pt.powerKwh !== null) {
           if (this.selectedPeriod === 'year') {
@@ -810,42 +609,22 @@ export default {
         return {
           ...pt,
           index,
-          x,
-          y,
-          centerX,
-          barWidth,
-          height,
-          slotWidth,
-          slotLeft: paddingLeft + index * slotWidth,
           formattedVal,
           isPeak: Boolean(this.graphPeakDay && this.graphPeakDay.id === pt.id && pt.powerKwh > 0)
         };
       });
-    },
-    chartGridLines() {
-      const svgHeight = 290;
-      const paddingTop = 32;
-      const paddingBottom = 42;
-      const plotHeight = svgHeight - paddingTop - paddingBottom;
-
-      const maxVal = Math.max(1, this.graphMaxKwh) * 1.18;
-      const steps = 4;
-      const lines = [];
-
-      for (let i = 0; i <= steps; i++) {
-        const ratio = i / steps;
-        const val = maxVal * ratio;
-        const y = paddingTop + plotHeight - (ratio * plotHeight);
-        lines.push({
-          y,
-          val: val >= 10 ? val.toFixed(0) : val.toFixed(1),
-          isBase: i === 0
-        });
-      }
-      return lines;
     }
   },
   watch: {
+    chartPoints() {
+      this.scheduleChartRender();
+    },
+    graphLoading() {
+      this.scheduleChartRender();
+    },
+    graphError() {
+      this.scheduleChartRender();
+    },
     type: {
       immediate: true,
       handler() {
@@ -1252,8 +1031,205 @@ export default {
         };
       }).filter(item => item !== null);
     },
-    onMouseLeaveSlot(idx) {
-      // keep active point for touch clarity or reset
+    scheduleChartRender() {
+      if (this._hcPending) return;
+      this._hcPending = true;
+      this.$nextTick(() => {
+        this._hcPending = false;
+        this.renderChart();
+      });
+    },
+    destroyChart() {
+      if (this._hcChart) {
+        this._hcChart.destroy();
+        this._hcChart = null;
+      }
+    },
+    renderChart() {
+      this.destroyChart();
+      const el = this.$refs.hcChart;
+      if (!el || this.graphLoading || this.graphError || this.chartPoints.length === 0) return;
+      this._hcRgb = this.getThemeRgb(el);
+      this._hcActiveIndex = null;
+      this._hcChart = Highcharts.chart(el, this.buildChartOptions(el));
+      this.applyChartHighlight();
+    },
+    getThemeRgb(el) {
+      let rgb = '';
+      if (el && typeof window !== 'undefined') {
+        rgb = window.getComputedStyle(el).getPropertyValue('--measure-color-rgb').trim();
+      }
+      return rgb || '56, 189, 248';
+    },
+    chartGradient(rgb, kind) {
+      const c = (a) => `rgba(${rgb}, ${a})`;
+      let stops;
+      if (kind === 'active') {
+        stops = [[0, 'rgba(255, 255, 255, 0.95)'], [0.4, c(0.95)], [1, c(0.5)]];
+      } else if (kind === 'peak') {
+        stops = [[0, 'rgba(253, 224, 71, 0.95)'], [0.6, c(0.85)], [1, c(0.3)]];
+      } else {
+        stops = [[0, c(0.95)], [0.65, c(0.75)], [1, c(0.25)]];
+      }
+      return { linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 }, stops };
+    },
+    applyChartHighlight() {
+      const chart = this._hcChart;
+      if (!chart || !chart.series[0]) return;
+      const idx = this.hoveredDataIndex;
+      const prev = this._hcActiveIndex;
+      if (idx === prev) return;
+      this._hcActiveIndex = idx;
+      const activeFill = this.chartGradient(this._hcRgb, 'active');
+      const allPoints = chart.series[0].points;
+      // Entering or leaving the highlight dims/restores every bar; moving between bars only touches two
+      const changed = idx === null || prev === null ? allPoints : [allPoints[prev], allPoints[idx]].filter(Boolean);
+      changed.forEach(p => {
+        const active = idx === p.index;
+        if (p.graphic) {
+          p.graphic.attr({
+            opacity: idx !== null && !active ? 0.45 : 1,
+            fill: active ? activeFill : p.color
+          });
+        }
+        // A class toggle avoids dataLabel.css(), which rebuilds the SVG text on every pointer move
+        p.dataLabel?.element.classList.toggle('hc-label-active', active);
+      });
+    },
+    buildChartOptions(el) {
+      const vm = this;
+      const pts = this.chartPoints;
+      const count = pts.length;
+      const rgb = this.getThemeRgb(el);
+      const maxVal = Math.max(1, this.graphMaxKwh) * 1.18;
+      const tickPositions = [0, 1, 2, 3, 4].map(i => (maxVal * i) / 4);
+      const valueFont = count <= 15 ? '10px' : (count <= 31 ? '8.5px' : '7.5px');
+      const dayFont = count <= 15 ? '11px' : (count <= 31 ? '9.5px' : '8px');
+      const maxBarWidth = count <= 12 ? 38 : (count <= 24 ? 22 : 18);
+      const normalFill = this.chartGradient(rgb, 'normal');
+      const peakFill = this.chartGradient(rgb, 'peak');
+
+      const seriesData = pts.map(pt => ({
+        y: pt.powerKwh !== null ? pt.powerKwh : 0,
+        color: pt.isPeak ? peakFill : normalFill,
+        dataLabels: pt.isPeak ? { className: 'hc-label-peak' } : undefined
+      }));
+
+      return {
+        chart: {
+          type: 'column',
+          backgroundColor: 'transparent',
+          animation: false,
+          spacing: [18, 6, 4, 0],
+          style: { fontFamily: 'monospace' }
+        },
+        title: { text: null },
+        credits: { enabled: false },
+        legend: { enabled: false },
+        accessibility: { enabled: false },
+        exporting: { enabled: false },
+        tooltip: {
+          shared: true,
+          animation: false,
+          formatter() {
+            if (this.points && this.points[0]) {
+              const idx = this.points[0].point.index;
+              if (vm.hoveredDataIndex !== idx) {
+                vm.hoveredDataIndex = idx;
+                vm.applyChartHighlight();
+              }
+            }
+            return false;
+          }
+        },
+        xAxis: {
+          categories: pts.map(pt => pt.dayNumber),
+          lineColor: 'rgba(255, 255, 255, 0.22)',
+          lineWidth: 1.5,
+          tickLength: 0,
+          crosshair: { width: 1.5, color: 'rgba(255, 255, 255, 0.35)', dashStyle: 'ShortDot' },
+          labels: {
+            useHTML: true,
+            y: 18,
+            style: { color: '#94a3b8', fontSize: dayFont, fontFamily: 'monospace', fontWeight: '500' },
+            formatter() {
+              const p = pts[this.pos];
+              if (p && p.isPeak) {
+                return `<span style="color:#fde047;font-weight:bold">${this.value}</span>`;
+              }
+              return this.value;
+            }
+          }
+        },
+        yAxis: {
+          title: { text: null },
+          min: 0,
+          max: maxVal,
+          tickPositions,
+          gridLineWidth: 1,
+          gridLineColor: 'rgba(255, 255, 255, 0.06)',
+          gridLineDashStyle: 'Dash',
+          lineWidth: 0,
+          labels: {
+            x: -6,
+            style: { color: '#94a3b8', fontSize: '10px', fontFamily: 'monospace' },
+            formatter() {
+              return this.value >= 10 ? this.value.toFixed(0) : this.value.toFixed(1);
+            }
+          }
+        },
+        plotOptions: {
+          series: {
+            animation: false,
+            stickyTracking: true,
+            states: { hover: { enabled: false }, inactive: { enabled: false } },
+            point: {
+              events: {
+                mouseOver() {
+                  if (vm.hoveredDataIndex !== this.index) {
+                    vm.hoveredDataIndex = this.index;
+                    vm.applyChartHighlight();
+                  }
+                },
+                click() {
+                  vm.hoveredDataIndex = this.index;
+                  vm.applyChartHighlight();
+                }
+              }
+            }
+          },
+          column: {
+            borderWidth: 0,
+            borderRadius: 3,
+            groupPadding: 0,
+            pointPadding: 0.14,
+            maxPointWidth: maxBarWidth,
+            dataLabels: {
+              enabled: true,
+              crop: false,
+              overflow: 'allow',
+              allowOverlap: true,
+              y: -2,
+              style: {
+                color: 'rgba(226, 232, 240, 0.88)',
+                fontSize: valueFont,
+                fontWeight: '600',
+                textOutline: 'none',
+                fontFamily: 'system-ui, -apple-system, monospace'
+              },
+              formatter() {
+                if (!(this.y > 0)) return null;
+                const p = pts[this.point.index];
+                return p ? p.formattedVal : null;
+              }
+            }
+          }
+        },
+        series: [{
+          name: 'kWh',
+          data: seriesData
+        }]
+      };
     },
     loadMockSessions() {
       this.loading = true;
@@ -1518,6 +1494,10 @@ export default {
   },
   mounted() {
     console.log("PowerDetail mounted for:", this.title, "type:", this.type);
+    this.scheduleChartRender();
+  },
+  beforeUnmount() {
+    this.destroyChart();
   }
 }
 </script>
@@ -1549,36 +1529,123 @@ export default {
   --measure-color-rgb: 56, 189, 248;
 }
 
-.header-container {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
+/* Header Section: Navigation Bar & Hero KPIs */
+.header-section {
+  flex-shrink: 0;
 }
 
-.header-left {
-  justify-self: start;
+.header-nav-bar {
+  min-height: 2.75rem;
+  flex-wrap: nowrap;
 }
 
-.header-center {
-  justify-self: center;
+.title-block {
+  min-width: 0;
 }
 
-.header-right {
-  justify-self: end;
+.title-text-block {
+  min-width: 0;
+}
+
+/* Compact single-strip KPIs inside the top bar (one flat container, divider-separated) */
+.header-kpis-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.65rem;
+}
+
+.kpi-hero-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.3rem 0.85rem;
+  height: 2.5rem;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.kpi-hero-card + .kpi-hero-card {
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+
+.kpi-hero-content {
+  min-width: 0;
+}
+
+.kpi-hero-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  margin-bottom: 0.15rem;
+}
+
+.kpi-hero-val {
+  font-size: 1.1rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.kpi-hero-unit {
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+
+.kpi-hero-sub {
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.kpi-hero-loading {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #94a3b8;
 }
 
 .text-measure {
   color: var(--measure-color, #38bdf8) !important;
 }
 
-.icon-avatar {
-  width: 2.75rem;
-  height: 2.75rem;
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
+.title-icon {
   color: var(--measure-color, #38bdf8);
-  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
-  font-size: 1.3rem;
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0 0.15rem 0 0.35rem;
+  border-left: 2px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.5);
+  margin-left: 0.25rem;
+}
+
+.page-eyebrow {
+  color: #94a3b8;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  line-height: 1;
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+}
+
+.btn-refresh-sm {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  color: var(--measure-color, #38bdf8);
+  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
+  border-radius: 0.65rem;
+  font-size: 1rem;
+  line-height: 1;
 }
 
 .section-icon-avatar {
@@ -1592,17 +1659,15 @@ export default {
 
 .page-title {
   color: #f8fafc;
-  font-size: 1.45rem;
-  letter-spacing: -0.01em;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.page-subtitle {
-  color: var(--measure-color, #38bdf8);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-}
 
 .section-title {
   color: #f8fafc;
@@ -1615,29 +1680,19 @@ export default {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #cbd5e1;
-  padding: 0.5rem 1.15rem;
+  height: 2.5rem;
+  padding: 0 1.15rem;
   border-radius: 0.75rem;
   font-weight: 600;
   font-size: 0.925rem;
   letter-spacing: -0.01em;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .btn-back .back-icon {
   color: var(--measure-color, #38bdf8);
   font-size: 1.05rem;
-  transition: color 0.2s ease, filter 0.2s ease;
-}
-
-.btn-back:hover {
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.4);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(var(--measure-color-rgb, 56, 189, 248), 0.18);
-}
-
-.btn-back:hover .back-icon {
-  filter: brightness(1.2);
 }
 
 .btn-measure {
@@ -1646,17 +1701,12 @@ export default {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
   font-weight: 600;
   border-radius: 0.75rem;
-  padding: 0.5rem 1.15rem;
+  height: 2.5rem;
+  padding: 0 1.15rem;
   font-size: 0.925rem;
   letter-spacing: -0.01em;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.btn-measure:hover:not(:disabled) {
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
-  border-color: var(--measure-color, #38bdf8);
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .btn-measure-outline {
@@ -1669,38 +1719,22 @@ export default {
   font-size: 0.875rem;
 }
 
-.btn-measure-outline:hover {
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.16);
-  border-color: var(--measure-color, #38bdf8);
-  border-style: solid;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(var(--measure-color-rgb, 56, 189, 248), 0.2);
-}
-
 .badge-mock-indicator {
   background: rgba(251, 191, 36, 0.12);
   border: 1px solid rgba(251, 191, 36, 0.35);
   color: #fbbf24;
+  height: 2.5rem;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  backdrop-filter: blur(8px);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .power-detail-container .lucien-card {
-  position: relative;
-  padding: 1px;
-  background: linear-gradient(180deg, rgba(var(--measure-color-rgb, 56, 189, 248), 0.5) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-radius: 1.5rem;
-  overflow: hidden;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 18px -4px rgba(var(--measure-color-rgb, 56, 189, 248), 0.18);
-}
-
-.power-detail-container .lucien-card-inner {
   background: linear-gradient(180deg, #131b38 0%, #090e24 100%);
-  border-radius: calc(1.5rem - 1px);
-  height: 100%;
+  border: 1px solid rgba(var(--measure-color-rgb, 56, 189, 248), 0.3);
 }
 
 .badge-sessions {
@@ -1747,7 +1781,7 @@ export default {
 }
 
 .text-monospace {
-  font-family: "Chivo Mono", monospace;
+  font-family: "Chivo Mono Variable", monospace;
   font-weight: 600;
 }
 
@@ -1786,36 +1820,10 @@ export default {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.85rem;
   padding: 0.85rem 1.25rem;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(220px, 2fr) minmax(140px, 1.2fr) minmax(130px, 1fr) minmax(120px, 1fr) minmax(110px, 0.9fr);
   align-items: center;
   column-gap: 1.25rem;
-}
-
-.session-row-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 3.5px;
-  background: linear-gradient(180deg, var(--measure-color, #38bdf8), transparent);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.session-row-card:hover {
-  transform: translateY(-1.5px);
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.38);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 0 14px rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
-}
-
-.session-row-card:hover::before {
-  opacity: 1;
 }
 
 /* Avatar / Status Icon */
@@ -1836,19 +1844,13 @@ export default {
   background: rgba(52, 211, 153, 0.2);
   color: #34d399;
   border: 1px solid rgba(52, 211, 153, 0.4);
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.25);
 }
 
-/* Date and Time Typography */
+/* Date Typography */
 .session-date-text {
   font-size: 0.95rem;
   letter-spacing: -0.01em;
   line-height: 1.2;
-}
-
-.session-time-text {
-  font-size: 0.8rem;
-  font-weight: 500;
 }
 
 /* Badges */
@@ -1894,7 +1896,6 @@ export default {
   background: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 4px rgba(234, 179, 8, 0.28));
 }
 
 .val-unit {
@@ -1906,7 +1907,6 @@ export default {
   font-size: 0.95rem !important;
   font-weight: 800 !important;
   color: #f59e0b !important;
-  text-shadow: 0 1px 3px rgba(245, 158, 11, 0.3);
 }
 
 .fs-cost-hero {
@@ -1917,107 +1917,12 @@ export default {
   background: linear-gradient(180deg, #ffffff 0%, #ffffff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 2px 6px rgba(234, 179, 8, 0.3));
 }
 
 .fs-cost-unit {
   font-size: 1.25rem;
   font-weight: 800;
   color: #f59e0b;
-}
-
-/* Responsive adjustments for Tablets & Mobile Screens */
-@media (max-width: 991px) {
-  .session-row-card {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    row-gap: 0.75rem;
-    column-gap: 0.75rem;
-    padding: 0.95rem 1.1rem;
-  }
-
-  .session-col-primary {
-    grid-column: 1;
-  }
-
-  .session-col-status {
-    grid-column: 2;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .session-col-metric {
-    background: rgba(0, 0, 0, 0.25);
-    padding: 0.45rem 0.75rem;
-    border-radius: 0.55rem;
-    border: 1px solid rgba(255, 255, 255, 0.04);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .session-col-energy {
-    grid-column: 1 / -1;
-  }
-
-  .session-col-power {
-    grid-column: 1 / -1;
-  }
-
-  .session-col-cost {
-    grid-column: 1 / -1;
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.04) 100%) !important;
-    border: 1px solid rgba(245, 158, 11, 0.25) !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  }
-
-  .metric-mobile-label {
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-}
-
-@media (min-width: 576px) and (max-width: 991px) {
-  .session-row-card {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .session-col-primary {
-    grid-column: 1 / 3;
-  }
-
-  .session-col-status {
-    grid-column: 3 / 4;
-  }
-
-  .session-col-energy {
-    grid-column: 1 / 2;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .session-col-power {
-    grid-column: 2 / 3;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .session-col-cost {
-    grid-column: 3 / 4;
-    flex-direction: column;
-    align-items: flex-start;
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.04) 100%) !important;
-    border: 1px solid rgba(245, 158, 11, 0.25) !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-  }
-
-  .session-col-energy .metric-mobile-label,
-  .session-col-power .metric-mobile-label,
-  .session-col-cost .metric-mobile-label {
-    margin-bottom: 0.15rem;
-  }
 }
 
 /* Empty State Circle */
@@ -2035,11 +1940,12 @@ export default {
 }
 
 .chart-header-grid {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
   width: 100%;
+  flex-wrap: wrap;
 }
 
 .header-zone-left {
@@ -2047,11 +1953,8 @@ export default {
 }
 
 .header-zone-center {
-  justify-self: center;
-}
-
-.header-zone-right {
   justify-self: end;
+  margin-left: auto;
 }
 
 /* Period Filter Buttons Group (Left Zone) */
@@ -2063,8 +1966,6 @@ export default {
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 0.65rem;
   padding: 0.2rem;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(10px);
 }
 
 .btn-period-tab {
@@ -2082,18 +1983,11 @@ export default {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.btn-period-tab:hover:not(.active) {
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
-  color: #ffffff;
-}
-
 .btn-period-tab.active {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.22);
   color: var(--measure-color, #38bdf8);
   border: 1px solid var(--measure-color, #38bdf8);
   font-weight: 700;
-  box-shadow: 0 2px 8px rgba(var(--measure-color-rgb, 56, 189, 248), 0.25);
 }
 
 /* Specific Month / Year / Date Navigation Stepper (Center Zone) */
@@ -2105,13 +1999,6 @@ export default {
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 0.65rem;
   padding: 0.2rem 0.35rem;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(10px);
-  transition: all 0.2s ease;
-}
-
-.period-stepper-control:hover {
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
 }
 
 .stepper-label {
@@ -2137,211 +2024,17 @@ export default {
   font-size: 0.85rem;
 }
 
-.btn-stepper:hover:not(:disabled) {
-  background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.15);
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.3);
-  color: var(--measure-color, #38bdf8);
-}
-
-/* Compact Proportional KPIs (Right Zone) */
-.compact-kpi-pill {
-  height: 2.5rem;
-  min-height: 2.5rem;
-  display: inline-flex;
-  align-items: center;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.5) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 0.65rem;
-  padding: 0.2rem 0.65rem;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(10px);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.compact-kpi-pill:hover {
-  border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 10px rgba(var(--measure-color-rgb, 56, 189, 248), 0.12);
-  transform: translateY(-1px);
-}
-
-.compact-kpi-icon {
-  width: 1.85rem;
-  height: 1.85rem;
-  font-size: 0.8rem;
-}
-
-.total-icon {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-}
-
-.sessions-icon {
-  background: rgba(168, 85, 247, 0.15);
-  color: #a855f7;
-  border: 1px solid rgba(168, 85, 247, 0.25);
-}
-
-.cost-icon {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.25);
-}
-
-.peak-icon {
-  background: rgba(250, 204, 21, 0.15);
-  color: #facc15;
-  border: 1px solid rgba(250, 204, 21, 0.25);
-}
-
-.compact-kpi-label {
-  font-size: 0.62rem;
-  letter-spacing: 0.05em;
-  font-weight: 700;
-  line-height: 1;
-  margin-bottom: 0.15rem;
-}
-
-.compact-kpi-val {
-  font-size: 0.98rem;
-  line-height: 1;
-  letter-spacing: -0.01em;
-}
-
-.compact-kpi-unit {
-  font-size: 0.72rem;
-  line-height: 1;
-}
-
-.compact-kpi-cost {
-  font-size: 0.75rem;
-  line-height: 1;
-}
-
-.compact-kpi-sub {
-  font-size: 0.7rem;
-  line-height: 1;
-  max-width: 70px;
-}
-
-@media (max-width: 1200px) {
-  .chart-header-grid {
-    grid-template-columns: auto 1fr auto;
-    gap: 0.75rem;
-  }
-}
-
-@media (max-width: 991px) {
-  .chart-header-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-  
-  .header-zone-left {
-    width: 100%;
-    justify-content: space-between;
-  }
-  
-  .header-zone-center {
-    order: 2;
-    justify-self: start;
-  }
-  
-  .header-zone-right {
-    order: 3;
-    justify-self: end;
-  }
-}
-
-@media (max-width: 576px) {
-  .chart-header-grid {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.65rem;
-  }
-  
-  .header-zone-left {
-    flex-direction: column;
-    align-items: flex-start !important;
-    gap: 0.5rem;
-  }
-  
-  .header-zone-left .period-filter-group {
-    width: 100%;
-  }
-  
-  .header-zone-left .btn-period-tab {
-    flex: 1;
-  }
-  
-  .header-zone-center {
-    width: 100%;
-  }
-  
-  .header-zone-center .period-stepper-control {
-    width: 100%;
-    justify-content: space-between;
-  }
-  
-  .header-zone-right {
-    width: 100%;
-    justify-content: space-between;
-  }
-  
-  .header-zone-right .compact-kpi-pill {
-    flex: 1;
-  }
-
-  .compact-kpi-pill {
-    padding: 0.35rem 0.55rem !important;
-    min-height: 2.35rem;
-    height: 2.35rem;
-    gap: 0.35rem !important;
-  }
-  
-  .compact-kpi-icon {
-    width: 1.55rem;
-    height: 1.55rem;
-    font-size: 0.7rem;
-  }
-
-  .compact-kpi-label {
-    font-size: 0.58rem;
-  }
-  
-  .compact-kpi-val {
-    font-size: 0.88rem;
-  }
-  
-  .compact-kpi-unit {
-    font-size: 0.65rem;
-  }
-  
-  .compact-kpi-cost {
-    font-size: 0.68rem;
-  }
-
-  .btn-period-tab {
-    padding: 0 0.55rem;
-    font-size: 0.75rem;
-  }
-}
 
 /* Interactive Floating Detail Bar */
 .chart-active-detail-strip {
   background: rgba(15, 23, 42, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.08);
   min-height: 2.5rem;
-  backdrop-filter: blur(10px);
-  transition: all 0.2s ease;
 }
 
 .chart-active-detail-strip.active {
   background: rgba(var(--measure-color-rgb, 56, 189, 248), 0.08);
   border-color: rgba(var(--measure-color-rgb, 56, 189, 248), 0.35);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
 .badge-peak {
@@ -2354,65 +2047,28 @@ export default {
   padding: 0.2rem 0.45rem;
 }
 
-/* SVG Chart Elements */
+/* Data label states (the active rule comes last so it wins over the peak one) */
+.hc-chart :deep(.hc-label-peak text) {
+  fill: #fde047 !important;
+  font-weight: bold !important;
+}
+
+.hc-chart :deep(.hc-label-active text) {
+  fill: #ffffff !important;
+  font-weight: bold !important;
+}
+
+/* Highcharts Chart Container */
 .svg-chart-container {
   min-height: 220px;
   max-height: 400px;
 }
 
-.consumption-svg {
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
-}
-
-.chart-bar-rect {
-  transition: opacity 0.2s ease, fill 0.2s ease;
+.hc-chart {
+  height: 300px;
+  max-height: 400px;
   cursor: pointer;
-}
-
-.chart-bar-rect.bar-active {
-  filter: drop-shadow(0 0 8px rgba(var(--measure-color-rgb, 56, 189, 248), 0.75));
-}
-
-.chart-bar-value {
-  pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
   user-select: none;
-}
-
-.chart-day-label {
-  pointer-events: none;
-  user-select: none;
-}
-
-.chart-hitbox {
-  cursor: pointer;
-}
-
-/* Default View Container Scroll on Mobile */
-@media (max-width: 991px) {
-  .default-view-container {
-    overflow-y: auto !important;
-  }
-}
-
-@media (max-width: 576px) {
-  .header-container {
-    gap: 0.5rem;
-  }
-
-  .page-title {
-    font-size: 1.15rem;
-  }
-
-  .page-subtitle {
-    font-size: 0.65rem;
-  }
-
-  .icon-avatar {
-    width: 2.25rem;
-    height: 2.25rem;
-    font-size: 1.1rem;
-  }
 }
 
 .spin {

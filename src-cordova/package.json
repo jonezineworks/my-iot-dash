@@ -13,11 +13,15 @@
   "author": "Apache Cordova Team",
   "license": "Apache-2.0",
   "devDependencies": {
-    "cordova-android": "~12.0.1"
+    "cordova-android": "~12.0.1",
+    "cordova-plugin-full-brightness": "file:local-plugins/cordova-plugin-full-brightness"
   },
   "cordova": {
     "platforms": [
       "android"
-    ]
+    ],
+    "plugins": {
+      "cordova-plugin-full-brightness": {}
+    }
   }
 }

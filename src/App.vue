@@ -1,7 +1,8 @@
 <script xmlns="http://www.w3.org/1999/html">
-import gsap from 'gsap';
 import PowerStatus from "@/PowerStatus.vue";
 import PowerDetail from "@/PowerDetail.vue";
+import {testEvflowConnection} from "@/services/evflow.js";
+import {isNightBlackout, PIXEL_SHIFT_INTERVAL_MS, pixelShiftTransform} from "@/services/screenProtection.js";
 
 export default {
   components: {PowerStatus, PowerDetail},
@@ -22,14 +23,13 @@ export default {
       showTotal: true,
       currentTime: "",
       currentDate: "",
+      nightBlackout: false,
+      pixelShiftStep: 0,
       houseData: {Power: 0, Today: 0},
-      houseDataPower: 0,
       solarData: {Power: 0, Today: 0},
-      solarDataPower: 0,
       car1Data: {Power: 0, Today: 0},
       car2Data: {Power: 0, Today: 0},
       weatherData: {description: "", temp: 0, humidity: 0, icon: ""},
-      internetCheck: {online: false},
       selectedPower: null,
       reconnectDelay: 1000,
       isMockActive: false,
@@ -64,6 +64,12 @@ export default {
           colors: ['#ef4444', '#10b981', '#f59e0b']
         }
       ],
+      integrationsConfig: [
+        {integrationType: 'evflow', config: {apiKey: ""}}
+      ],
+      showEvflowKey: false,
+      evflowTesting: false,
+      evflowStatus: null,
       mockCustom: {
         housePower: 2450,
         solarPower: 3820,
@@ -166,18 +172,18 @@ export default {
     },
     selectedBgGradient(newVal) {
       this.saveConfig();
-    },
-    houseData(data) {
-      gsap.to(this, {duration: 6, houseDataPower: Number(data?.Power ?? 0) || 0})
-    },
-    solarData(data) {
-      gsap.to(this, {duration: 6, solarDataPower: Number(data?.Power ?? 0) || 0})
     }
   },
   computed: {
+    evflowConfig() {
+      return this.integrationsConfig.find(i => i.integrationType === 'evflow')?.config ?? {apiKey: ""};
+    },
     currentBgClass() {
       const gradient = this.bgGradients?.find(g => g.id === this.selectedBgGradient);
       return gradient ? gradient.cssClass : 'bg-gradient-default';
+    },
+    pixelShiftStyle() {
+      return {'--pixel-shift': pixelShiftTransform(this.pixelShiftStep)};
     }
   },
   methods: {
@@ -198,6 +204,7 @@ export default {
       window.localStorage.setItem("showTotal", this.showTotal);
       window.localStorage.setItem("selectedBgGradient", this.selectedBgGradient);
       window.localStorage.setItem("energyConfig", JSON.stringify(this.energyConfig));
+      window.localStorage.setItem("integrationsConfig", JSON.stringify(this.integrationsConfig));
 
       fetch('http://' + this.myIotServer + '/energyConfig', {
         method: 'PUT',
@@ -214,6 +221,60 @@ export default {
       })
       .catch(error => {
         console.error('Error updating energy config:', error);
+      });
+
+      this.putIntegrationsConfig();
+    },
+    // Merges a list of integration configs received from storage/server with the defaults,
+    // so that every known integrationType is always present.
+    normalizeIntegrationsConfig(list) {
+      const incoming = Array.isArray(list) ? list : [];
+      const defaults = [
+        {integrationType: 'evflow', config: {apiKey: ""}}
+      ];
+      const known = defaults.map(def => {
+        const found = incoming.find(i => i?.integrationType === def.integrationType);
+        return {
+          integrationType: def.integrationType,
+          config: {...def.config, ...(found?.config || {})}
+        };
+      });
+      const unknown = incoming.filter(i => i?.integrationType && !defaults.some(def => def.integrationType === i.integrationType));
+      return [...known, ...unknown];
+    },
+    getIntegrationsConfig() {
+      fetch('http://' + this.myIotServer + '/integrations')
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Network response was not ok');
+        }
+        return response.json();
+      })
+      .then(data => {
+        this.integrationsConfig = this.normalizeIntegrationsConfig(data);
+        window.localStorage.setItem("integrationsConfig", JSON.stringify(this.integrationsConfig));
+        console.log('Integrations config fetched successfully');
+      })
+      .catch(error => {
+        console.error('Error fetching integrations config:', error);
+      });
+    },
+    putIntegrationsConfig() {
+      fetch('http://' + this.myIotServer + '/integrations', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(this.integrationsConfig),
+      })
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Network response was not ok');
+        }
+        console.log('Integrations config updated successfully');
+      })
+      .catch(error => {
+        console.error('Error updating integrations config:', error);
       });
     },
     connectWebsocket() {
@@ -250,9 +311,6 @@ export default {
           if (wsData.measureType === 'weather') {
             that.weatherData = wsData;
           }
-          if (wsData.measureType === 'internetCheck') {
-            that.internetCheck = wsData;
-          }
         } catch (e) {
           console.error("Error parsing WebSocket message", e);
         }
@@ -261,7 +319,6 @@ export default {
       this.connection.onopen = function (event) {
         console.log("Successfully connected to the WebSocket server");
         that.getWeather();
-        that.checkInternet();
         that.myIotServerConnected = true;
         that.reconnectDelay = 1000; // Reset delay on successful connection
         that.startHeartbeat();
@@ -300,9 +357,6 @@ export default {
     getWeather() {
       fetch('http://' + this.myIotServer + '/weather');
     },
-    checkInternet() {
-      fetch('http://' + this.myIotServer + '/checkInternet');
-    },
     showDetail(type, title, icon) {
       let data;
       if (type === 'house') data = this.houseData;
@@ -326,6 +380,7 @@ export default {
       const weekday = now.toLocaleDateString('pt-PT', { weekday: 'long' });
       const dayAndMonth = now.toLocaleDateString('pt-PT', { day: 'numeric', month: 'long' });
       this.currentDate = `${weekday.charAt(0).toUpperCase() + weekday.slice(1)}, ${dayAndMonth}`;
+      this.nightBlackout = isNightBlackout(now);
     },
     getEnergyConfig() {
       fetch('http://' + this.myIotServer + '/energyConfig')
@@ -386,6 +441,17 @@ export default {
           }
         });
       });
+    },
+    async testEvflow() {
+      this.evflowTesting = true;
+      this.evflowStatus = null;
+      try {
+        this.evflowStatus = await testEvflowConnection(this.evflowConfig.apiKey);
+      } catch (e) {
+        this.evflowStatus = {ok: false, message: "Connection failed: " + e.message};
+      } finally {
+        this.evflowTesting = false;
+      }
     },
     showMockAlert(message, type = 'success') {
       this.mockNotification = { message, type };
@@ -467,7 +533,6 @@ export default {
         icon: icon
       };
 
-      this.internetCheck = { online: true };
       this.myIotServerConnected = true;
       this.isMockActive = true;
 
@@ -528,7 +593,6 @@ export default {
         humidity: Number(this.mockCustom.humidity) || 50
       };
 
-      this.internetCheck = { online: true };
       this.myIotServerConnected = true;
       this.isMockActive = true;
 
@@ -658,16 +722,24 @@ export default {
         console.error("Error parsing energyConfig from localStorage", e);
       }
     }
+    if (window.localStorage.getItem("integrationsConfig")) {
+      try {
+        this.integrationsConfig = this.normalizeIntegrationsConfig(JSON.parse(window.localStorage.getItem("integrationsConfig")));
+      } catch (e) {
+        console.error("Error parsing integrationsConfig from localStorage", e);
+      }
+    }
     this.updateClock();
     this.clockInterval = setInterval(this.updateClock, 10000);
+    this.pixelShiftInterval = setInterval(() => this.pixelShiftStep++, PIXEL_SHIFT_INTERVAL_MS);
     this.connectWebsocket();
     this.getEnergyConfig();
+    this.getIntegrationsConfig();
     if (this.showTotalMonth) {
       this.updateMonthTotals();
       this.monthTotalsInterval = setInterval(this.updateMonthTotals, 5 * 60 * 1000);
     }
     //this.getWeather();
-    //this.checkInternet();
   },
   unmounted() {
     if (this.connection) {
@@ -676,6 +748,9 @@ export default {
     }
     if (this.clockInterval) {
       clearInterval(this.clockInterval);
+    }
+    if (this.pixelShiftInterval) {
+      clearInterval(this.pixelShiftInterval);
     }
     if (this.monthTotalsInterval) {
       clearInterval(this.monthTotalsInterval);
@@ -692,10 +767,15 @@ export default {
 </script>
 
 <template>
-  <div class="vh-100 m-0 text-light rounded-5 d-flex flex-column justify-content-between overflow-hidden" :class="currentBgClass">
+  <div class="vh-100 m-0 text-light d-flex flex-column justify-content-between overflow-hidden" :class="[currentBgClass, selectedPower ? 'rounded-0' : 'rounded-5']" :style="pixelShiftStyle">
+
+    <!-- Night screen rest (burn-in protection) -->
+    <div class="night-blackout" v-if="nightBlackout">
+      <span>{{ currentTime }} · Ecrã em descanso durante 1 minuto para proteção contra queimaduras</span>
+    </div>
 
     <!-- Top Hero Section: Clock & Weather -->
-    <div class="top-hero-section d-flex flex-column align-items-center justify-content-center pt-3 pb-2 px-3" v-if="(showClock || showWeather) && !selectedPower">
+    <div class="top-hero-section pixel-shift d-flex flex-column align-items-center justify-content-center pt-3 pb-2 px-3" v-if="(showClock || showWeather) && !selectedPower">
       
       <!-- Clock Widget -->
       <div class="clock-widget text-center" v-if="showClock">
@@ -739,7 +819,7 @@ export default {
 
     </div>
 
-    <div class="flex-fill d-flex justify-content-center align-content-center " v-if="!selectedPower">
+    <div class="flex-fill pixel-shift d-flex justify-content-center align-content-center " v-if="!selectedPower">
 
       <PowerStatus 
           type="house"
@@ -793,6 +873,7 @@ export default {
 
     <PowerDetail
         v-else
+        class="pixel-shift"
         :type="selectedPower.type"
         :title="selectedPower.title"
         :title-icon="selectedPower.icon"
@@ -806,7 +887,7 @@ export default {
         @close="closeDetail"
     />
 
-    <div class="m-0 py-3 px-4 d-flex justify-content-between align-items-center rounded-top-4"
+    <div v-if="!selectedPower" class="pixel-shift m-0 py-3 px-4 d-flex justify-content-between align-items-center rounded-top-4"
          style="font-size: 1.4rem;">
       <div class="d-flex gap-4 align-items-center">
         <!-- Simplified main configuration button -->
@@ -816,23 +897,12 @@ export default {
         </button>
       </div>
 
-
-      <div class="d-flex gap-4 align-items-center">
-
-        <div class="d-flex align-items-center">
-
-          <span class="text-light mx-2">Internet</span>
-          <i :class="(internetCheck?.online ?? false) ? 'text-success':'text-danger blink-2'"
-             class="bi bi-check-circle-fill"></i>
-
-        </div>
-      </div>
     </div>
 
     <!-- Modal -->
     <div class="modal fade text-dark" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel"
          aria-hidden="true">
-      <div class="modal-dialog modal-lg">
+      <div class="modal-dialog settings-modal">
         <div class="modal-content border-0 shadow-lg rounded-4">
           <div class="modal-header border-bottom-0 pt-4 px-4">
             <h5 class="modal-title fw-bold" id="exampleModalLabel">Settings & Configuration</h5>
@@ -840,7 +910,7 @@ export default {
           </div>
           <div class="modal-body px-4 pb-4">
 
-            <ul class="nav nav-pills mb-4 bg-light p-1 rounded-3 custom-nav-pills" id="configTabs" role="tablist">
+            <ul class="nav nav-pills mb-3 bg-light p-1 rounded-3 custom-nav-pills" id="configTabs" role="tablist">
               <li class="nav-item flex-fill" role="presentation">
                 <button class="nav-link active w-100 rounded-3 custom-tab-btn" id="general-tab" data-bs-toggle="tab" data-bs-target="#general" type="button" role="tab" aria-controls="general" aria-selected="true">General</button>
               </li>
@@ -855,6 +925,11 @@ export default {
               <li class="nav-item flex-fill" role="presentation">
                 <button class="nav-link w-100 rounded-3 custom-tab-btn" id="mock-tab" data-bs-toggle="tab" data-bs-target="#mock" type="button" role="tab" aria-controls="mock" aria-selected="false">
                   <i class="bi bi-database-fill-gear me-1"></i> Mock Data
+                </button>
+              </li>
+              <li class="nav-item flex-fill" role="presentation">
+                <button class="nav-link w-100 rounded-3 custom-tab-btn" id="integrations-tab" data-bs-toggle="tab" data-bs-target="#integrations" type="button" role="tab" aria-controls="integrations" aria-selected="false">
+                  <i class="bi bi-plug-fill me-1"></i> Integrations
                 </button>
               </li>
             </ul>
@@ -883,22 +958,22 @@ export default {
                 <div class="card border-0 bg-light rounded-3 p-3 mb-4">
                   <h6 class="mb-3 fw-bold text-muted text-uppercase small">Thresholds</h6>
                   <div class="row g-3">
-                    <div class="col-md-6 mb-3">
+                    <div class="col-6">
                       <label for="warningThreshold" class="form-label fw-semibold text-warning">Warning Threshold (%)</label>
                       <input type="number" class="form-control form-control-lg" id="warningThreshold" v-model.number="energyConfig.warningThreshold" @change="saveConfig">
                     </div>
-                    <div class="col-md-6 mb-3">
+                    <div class="col-6">
                       <label for="dangerThreshold" class="form-label fw-semibold text-danger">Danger Threshold (%)</label>
                       <input type="number" class="form-control form-control-lg" id="dangerThreshold" v-model.number="energyConfig.dangerThreshold" @change="saveConfig">
                     </div>
                   </div>
                 </div>
 
-                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4 settings-span">
                   <h6 class="mb-3 fw-bold text-muted text-uppercase small">Interface Visibility</h6>
                   <div class="row g-3">
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showHouse">House Power</label>
                           <div class="small text-muted font-monospace">myiot/house/power</div>
@@ -906,8 +981,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showHouse" v-model="showHouse">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showSolar">Solar Power</label>
                           <div class="small text-muted font-monospace">myiot/solar/power</div>
@@ -915,8 +990,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showSolar" v-model="showSolar">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showCar1">Car 1 Power</label>
                           <div class="small text-muted font-monospace">myiot/car1/power</div>
@@ -924,8 +999,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showCar1" v-model="showCar1">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showCar2">Car 2 Power</label>
                           <div class="small text-muted font-monospace">myiot/car2/power</div>
@@ -933,8 +1008,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showCar2" v-model="showCar2">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showWeather">Weather</label>
                           <div class="small text-muted font-monospace">top-weather-div</div>
@@ -942,8 +1017,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showWeather" v-model="showWeather">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showClock">Clock</label>
                           <div class="small text-muted font-monospace">top-clock-div</div>
@@ -951,8 +1026,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showClock" v-model="showClock">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showTotalToday">Total Hoje</label>
                           <div class="small text-muted font-monospace">PowerStatus/TotalToday</div>
@@ -960,8 +1035,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showTotalToday" v-model="showTotalToday">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showTotalMonth">Total Mês</label>
                           <div class="small text-muted font-monospace">PowerStatus/TotalMonth</div>
@@ -969,8 +1044,8 @@ export default {
                         <input class="form-check-input ms-0" type="checkbox" id="showTotalMonth" v-model="showTotalMonth">
                       </div>
                     </div>
-                    <div class="col-md-6">
-                      <div class="form-check form-switch p-3 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
+                    <div class="col-md-6 col-lg-4">
+                      <div class="form-check form-switch px-3 py-2 bg-white rounded-3 shadow-sm d-flex align-items-center justify-content-between">
                         <div>
                           <label class="form-check-label fw-medium" for="showTotal">Total (Global)</label>
                           <div class="small text-muted font-monospace">PowerStatus/Total</div>
@@ -1130,7 +1205,7 @@ export default {
                     </div>
 
                     <div class="row g-3">
-                      <div class="col-md-6 col-12" v-for="gradient in bgGradients" :key="gradient.id">
+                      <div class="col-lg-4 col-md-6 col-12" v-for="gradient in bgGradients" :key="gradient.id">
                         <div 
                           class="gradient-option-card p-3 bg-white rounded-3 h-100 d-flex flex-column justify-content-between"
                           :class="{ 'gradient-card-selected': selectedBgGradient === gradient.id }"
@@ -1200,7 +1275,7 @@ export default {
               <div class="tab-pane fade" id="mock" role="tabpanel" aria-labelledby="mock-tab">
                 
                 <!-- Feedback Notification Alert -->
-                <div v-if="mockNotification" class="alert d-flex align-items-center justify-content-between py-2 px-3 mb-3 rounded-3 shadow-sm border-0" :class="mockNotification.type === 'info' ? 'alert-info' : 'alert-success'">
+                <div v-if="mockNotification" class="alert settings-span d-flex align-items-center justify-content-between py-2 px-3 mb-3 rounded-3 shadow-sm border-0" :class="mockNotification.type === 'info' ? 'alert-info' : 'alert-success'">
                   <div class="d-flex align-items-center gap-2">
                     <i :class="mockNotification.type === 'info' ? 'bi-info-circle-fill' : 'bi-check-circle-fill'" class="bi fs-5"></i>
                     <span class="small fw-semibold">{{ mockNotification.message }}</span>
@@ -1209,7 +1284,7 @@ export default {
                 </div>
 
                 <!-- Simulation Active Indicator (if running) -->
-                <div v-if="isMockSimulating" class="card border-0 bg-primary bg-opacity-10 rounded-3 p-3 mb-3 border-start border-4 border-primary">
+                <div v-if="isMockSimulating" class="card settings-span border-0 bg-primary bg-opacity-10 rounded-3 p-3 mb-3 border-start border-4 border-primary">
                   <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2">
                       <span class="spinner-grow spinner-grow-sm text-primary" role="status"></span>
@@ -1225,7 +1300,7 @@ export default {
                 </div>
 
                 <!-- Primary Action Hub Card -->
-                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4 settings-span">
                   <div class="d-flex align-items-center justify-content-between mb-3">
                     <div>
                       <h6 class="mb-0 fw-bold text-muted text-uppercase small">Controlo de Dados Mock</h6>
@@ -1255,7 +1330,7 @@ export default {
                 </div>
 
                 <!-- Preset Scenarios Card -->
-                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4 settings-left">
                   <h6 class="mb-3 fw-bold text-muted text-uppercase small">Cenários Predefinidos</h6>
                   <div class="row g-3">
                     <!-- Scenario: Solar Self-Consumption -->
@@ -1321,7 +1396,7 @@ export default {
                 </div>
 
                 <!-- Detailed Mock (History & Sessions) -->
-                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4 settings-right">
                   <div class="d-flex align-items-center justify-content-between mb-2">
                     <div>
                       <h6 class="mb-0 fw-bold text-muted text-uppercase small">Histórico & Sessões (PowerDetail)</h6>
@@ -1333,7 +1408,7 @@ export default {
                   </div>
 
                   <div class="p-3 bg-white rounded-3 shadow-sm mb-3">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
                       <div>
                         <div class="fw-semibold text-dark">Modo Mock nos Ecrãs de Detalhe</div>
                         <div class="small text-muted">Apresenta gráficos de consumo (Casa/Solar) e histórico de sessões (BEV) sem necessitar de servidor.</div>
@@ -1357,7 +1432,7 @@ export default {
                 </div>
 
                 <!-- Custom Parameters Injector -->
-                <div class="card border-0 bg-light rounded-3 p-3">
+                <div class="card border-0 bg-light rounded-3 p-3 settings-span">
                   <div class="d-flex align-items-center justify-content-between mb-3">
                     <h6 class="mb-0 fw-bold text-muted text-uppercase small">Ajuste Manual dos Sensores</h6>
                     <button class="btn btn-sm btn-outline-secondary fw-semibold" type="button" @click="applyCustomMock()">
@@ -1365,37 +1440,66 @@ export default {
                     </button>
                   </div>
                   <div class="row g-3">
-                    <div class="col-md-3 col-6">
+                    <div class="col-lg col-md-3 col-6">
                       <label class="form-label small fw-medium">Rede / Casa (W)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.housePower">
                     </div>
-                    <div class="col-md-3 col-6">
+                    <div class="col-lg col-md-3 col-6">
                       <label class="form-label small fw-medium">Solar (W)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.solarPower">
                     </div>
-                    <div class="col-md-3 col-6">
+                    <div class="col-lg col-md-3 col-6">
                       <label class="form-label small fw-medium">BEV 1 (W)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.car1Power">
                     </div>
-                    <div class="col-md-3 col-6">
+                    <div class="col-lg col-md-3 col-6">
                       <label class="form-label small fw-medium">BEV 2 (W)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.car2Power">
                     </div>
-                    <div class="col-md-4 col-6">
+                    <div class="col-lg col-md-4 col-6">
                       <label class="form-label small fw-medium">Temperatura (°C)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.temp">
                     </div>
-                    <div class="col-md-4 col-6">
+                    <div class="col-lg col-md-4 col-6">
                       <label class="form-label small fw-medium">Humidade (%)</label>
                       <input type="number" class="form-control" v-model.number="mockCustom.humidity">
                     </div>
-                    <div class="col-md-4 col-12">
+                    <div class="col-lg col-md-4 col-12">
                       <label class="form-label small fw-medium">Condição Clima</label>
                       <input type="text" class="form-control" v-model="mockCustom.weatherDesc" placeholder="ex: Sol e Nuvens">
                     </div>
                   </div>
                 </div>
 
+              </div>
+
+              <div class="tab-pane fade" id="integrations" role="tabpanel" aria-labelledby="integrations-tab">
+                <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                  <div class="d-flex align-items-center justify-content-between mb-3">
+                    <h6 class="mb-0 fw-bold text-muted text-uppercase small">EVFlow</h6>
+                  </div>
+                  <label for="evflowApiKey" class="form-label fw-semibold">API Key</label>
+                  <div class="input-group">
+                    <input :type="showEvflowKey ? 'text' : 'password'" class="form-control form-control-lg" id="evflowApiKey"
+                           placeholder="Paste your EVFlow API key" autocomplete="off" v-model.trim="evflowConfig.apiKey">
+                    <button class="btn btn-outline-secondary" type="button" @click="showEvflowKey = !showEvflowKey"
+                            :title="showEvflowKey ? 'Hide key' : 'Show key'">
+                      <i class="bi" :class="showEvflowKey ? 'bi-eye-slash-fill' : 'bi-eye-fill'"></i>
+                    </button>
+                    <button class="btn btn-apply px-4 fw-semibold" type="button" :disabled="evflowTesting || !evflowConfig.apiKey" @click="testEvflow()">
+                      <span v-if="evflowTesting" class="spinner-border spinner-border-sm me-1"></span>
+                      Test
+                    </button>
+                  </div>
+                  <div class="mt-2 small" v-if="evflowStatus">
+                    <span :class="evflowStatus.ok ? 'text-success' : 'text-danger'" class="fw-bold">
+                      <i class="bi me-1" :class="evflowStatus.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'"></i>{{ evflowStatus.message }}
+                    </span>
+                  </div>
+                  <div class="mt-2 small text-muted">
+                    The key is saved to the server (PUT /integrations) and locally when you press Save Configuration. The connection test is currently mocked.
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1415,13 +1519,31 @@ export default {
 
 <style>
 /* GLOBAL STYLES */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Chivo+Mono:ital,wght@0,100..900;1,100..900&display=swap');
 
 body {
-    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-family: 'Plus Jakarta Sans Variable', sans-serif !important;
     background: #000000 !important;
     color: #ffffff !important;
+}
+
+/* BURN-IN PROTECTION */
+.pixel-shift {
+    transform: var(--pixel-shift, none);
+    transition: transform 1s ease;
+}
+
+.night-blackout {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2000; /* above the Bootstrap modal and its backdrop */
+    background: #000000;
+    color: #64748b;
+    font-size: 0.9rem;
+    text-align: center;
+    padding: 1rem;
 }
 
 /* TEXT COLORS */
@@ -1486,17 +1608,10 @@ body {
 
 .lucien-card {
   position: relative;
-  padding: 1px;
-  background: linear-gradient(180deg, rgba(92, 156, 255, 0.4) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background: linear-gradient(180deg, #151e41 0%, #080d2c 100%);
+  border: 1px solid rgba(92, 156, 255, 0.3);
   border-radius: 1.5rem; /* Matches rounded-4 */
   overflow: hidden;
-}
-
-.lucien-card-inner {
-  background: linear-gradient(180deg, #151e41 0%, #080d2c 100%);
-  border-radius: calc(1.5rem - 1px);
-  padding: 1.5rem;
-  height: 100%;
 }
 
 .btn {
@@ -1523,24 +1638,12 @@ body {
   font-size: 0.95rem;
   letter-spacing: -0.01em;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   text-decoration: none;
-}
-
-.btn-config-simple:hover {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.4);
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 12px rgba(56, 189, 248, 0.2);
 }
 
 .config-btn-icon {
   color: #38bdf8;
   font-size: 1.15rem;
-}
-
-.btn-config-simple:hover .config-btn-icon {
-  color: #7dd3fc;
 }
 
 .config-btn-text {
@@ -1554,10 +1657,6 @@ body {
 .custom-btn-close {
   border-radius: 0.5rem;
   padding: 0.5rem;
-}
-
-.custom-btn-close:hover {
-  opacity: 1;
 }
 
 /* Modal Nav Tab Buttons */
@@ -1575,15 +1674,9 @@ body {
   transition: all 0.2s ease;
 }
 
-.custom-tab-btn:hover:not(.active) {
-  color: #1e293b;
-  background: rgba(255, 255, 255, 0.5);
-}
-
 .custom-tab-btn.active {
   background: #ffffff !important;
   color: #0284c7 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 /* Server Configuration Apply Button */
@@ -1596,12 +1689,6 @@ body {
   font-size: 0.95rem;
 }
 
-.btn-apply:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-}
-
 /* Billing Cycle Segmented Control Buttons */
 .btn-cycle-option {
   color: #64748b;
@@ -1611,16 +1698,95 @@ body {
   background: transparent;
 }
 
-.btn-cycle-option:hover {
-  color: #0f172a;
-  background: #f8fafc;
-}
-
 .btn-check:checked + .btn-cycle-option {
   background: #e0f2fe !important;
   color: #0369a1 !important;
   font-weight: 700;
-  box-shadow: 0 2px 6px rgba(3, 105, 161, 0.12);
+}
+
+/* Settings Modal Width */
+.modal-dialog.settings-modal {
+  --bs-modal-width: min(1140px, 95vw);
+  --bs-modal-margin: 0.75rem;
+}
+
+/* Compact Settings Layout */
+.settings-modal .modal-header {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.5rem;
+}
+
+.settings-modal .modal-body {
+  padding-top: 0.5rem;
+  padding-bottom: 0.75rem !important;
+}
+
+.settings-modal .modal-footer {
+  padding-top: 0;
+  padding-bottom: 0.5rem !important;
+}
+
+.settings-modal .card.p-3 {
+  padding: 0.75rem !important;
+}
+
+.settings-modal .card h6.mb-3 {
+  margin-bottom: 0.5rem !important;
+}
+
+.settings-modal .form-label {
+  margin-bottom: 0.15rem;
+}
+
+.settings-modal .form-control-lg {
+  min-height: 0;
+  padding: 0.375rem 0.75rem;
+  font-size: 1rem;
+}
+
+.settings-modal #mock .btn-sm {
+  padding: 0.375rem 0.5rem !important;
+  font-size: 0.8rem;
+}
+
+.settings-modal .mock-scenario-card {
+  padding: 0.6rem !important;
+}
+
+.settings-modal .mock-scenario-card p {
+  margin-bottom: 0.5rem !important;
+}
+
+@media (min-width: 992px) {
+  .settings-modal #general.active,
+  .settings-modal #energy.active,
+  .settings-modal #mock.active {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-auto-flow: row dense;
+    align-content: start;
+    gap: 0.75rem;
+  }
+
+  .settings-modal #general > *,
+  .settings-modal #energy > *,
+  .settings-modal #mock > * {
+    margin-bottom: 0 !important;
+  }
+
+  .settings-modal .settings-span {
+    grid-column: 1 / -1;
+  }
+
+  .settings-modal .settings-left,
+  .settings-modal #energy > :nth-child(-n + 2) {
+    grid-column: 1;
+  }
+
+  .settings-modal .settings-right,
+  .settings-modal #energy > :nth-child(n + 3) {
+    grid-column: 2;
+  }
 }
 
 /* Modal Footer Action Buttons */
@@ -1632,25 +1798,12 @@ body {
   font-size: 0.95rem;
 }
 
-.btn-modal-cancel:hover {
-  background: #e2e8f0;
-  color: #1e293b;
-  border-color: #cbd5e1;
-}
-
 .btn-modal-save {
   background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   border: none;
   color: #ffffff;
   border-radius: 0.65rem;
   font-size: 0.95rem;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-}
-
-.btn-modal-save:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-  color: #ffffff;
-  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
 }
 
 .text-info {
@@ -1658,7 +1811,7 @@ body {
 }
 
 .text-monospace {
-  font-family: "Chivo Mono", monospace;
+  font-family: "Chivo Mono Variable", monospace;
   font-optical-sizing: auto;
   font-weight: 600;
   font-style: normal;
@@ -1744,60 +1897,12 @@ body, html, #app {
   background: #05081c !important;
 }
 
-.blink-2 {
-  -webkit-animation: blink-2 3s infinite both;
-  animation: blink-2 3s infinite both;
-}
-
-/* ----------------------------------------------
- * Generated by Animista on 2024-2-21 20:38:34
- * Licensed under FreeBSD License.
- * See http://animista.net/license for more info.
- * w: http://animista.net, t: @cssanimista
- * ---------------------------------------------- */
-
-/**
- * ----------------------------------------
- * animation blink-1
- * ----------------------------------------
- */
-@-webkit-keyframes blink-2 {
-  0%,
-  50%,
-  100% {
-    opacity: 1;
-  }
-  25%,
-  75% {
-    opacity: 0.3;
-  }
-}
-
-@keyframes blink-2 {
-  0%,
-  50%,
-  100% {
-    opacity: 1;
-  }
-  25%,
-  75% {
-    opacity: 0.3;
-  }
-}
-
 /* Mock Data Tab Controls */
 .btn-mock-primary {
   background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   color: #ffffff !important;
   border: none;
   font-size: 0.95rem;
-  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
-}
-
-.btn-mock-primary:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
-  color: #ffffff !important;
-  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
 }
 
 .btn-mock-sim {
@@ -1805,14 +1910,6 @@ body, html, #app {
   border: 1px solid #cbd5e1;
   color: #0f172a;
   font-size: 0.95rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-}
-
-.btn-mock-sim:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  color: #0369a1;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
 }
 
 .btn-mock-pulse {
@@ -1820,7 +1917,6 @@ body, html, #app {
   border: 1px solid #fca5a5;
   color: #991b1b;
   font-size: 0.95rem;
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
 }
 
 .btn-mock-reset {
@@ -1830,22 +1926,10 @@ body, html, #app {
   font-size: 0.95rem;
 }
 
-.btn-mock-reset:hover {
-  background: #e2e8f0;
-  color: #1e293b;
-  border-color: #cbd5e1;
-}
-
 .mock-scenario-card {
   cursor: pointer;
   border: 1px solid rgba(0, 0, 0, 0.06);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.mock-scenario-card:hover {
-  transform: translateY(-2px);
-  border-color: #0284c7;
-  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.15) !important;
 }
 
 .mock-scenario-card:active {
@@ -1861,44 +1945,29 @@ body, html, #app {
   font-size: 0.85rem;
 }
 
-.theme-subtab-btn:hover:not(.active) {
-  color: #1e293b;
-  background: #e2e8f0;
-}
-
 .theme-subtab-btn.active {
   background: #0284c7 !important;
   color: #ffffff !important;
   border-color: #0284c7 !important;
-  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
 }
 
 /* Gradient Selector Cards */
 .gradient-option-card {
   border: 2px solid #e2e8f0;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
 }
 
-.gradient-option-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
-  border-color: #94a3b8;
-}
-
 .gradient-option-card.gradient-card-selected {
   border-color: #0284c7;
   background-color: #f0f9ff !important;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.2), 0 8px 20px rgba(2, 132, 199, 0.12);
 }
 
 .gradient-preview-box {
   height: 64px;
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.3);
 }
 
 .gradient-preview-overlay {
@@ -1908,12 +1977,7 @@ body, html, #app {
 
 .preview-badge {
   opacity: 0.85;
-  transition: opacity 0.2s ease;
   font-size: 0.75rem;
-}
-
-.gradient-option-card:hover .preview-badge {
-  opacity: 1;
 }
 
 .color-dot {
@@ -1921,6 +1985,5 @@ body, html, #app {
   height: 12px;
   border: 1px solid rgba(0, 0, 0, 0.15);
   display: inline-block;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 </style>
